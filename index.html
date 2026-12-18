@@ -50,6 +50,9 @@
   h2{font-size:17px;margin:10px 0 4px}
   .aiBadge{display:inline-block;font-size:10px;color:#0e0e12;background:var(--gold);border-radius:5px;padding:2px 7px;font-weight:800;letter-spacing:.5px;margin-left:6px;vertical-align:2px}
   .hint{font-size:11px;color:var(--mut);margin-top:4px;line-height:1.5}
+  .thumbs{display:flex;gap:6px;overflow-x:auto;margin-top:8px;padding-bottom:4px}
+  .thumbs .th{width:64px;height:64px;object-fit:cover;border-radius:8px;border:2px solid transparent;cursor:pointer;flex:0 0 auto}
+  .thumbs .th.on{border-color:var(--gold)}
   .empty{padding:60px 24px;text-align:center;color:var(--mut);font-size:14px;line-height:1.7}
 </style>
 </head>
@@ -85,7 +88,7 @@
       <div class="photoBtn" style="flex:1" onclick="document.getElementById('photo2').click()">🖼️ Galeriden Seç</div>
     </div>
     <input type="file" id="photo" accept="image/*" capture="environment" style="display:none">
-    <input type="file" id="photo2" accept="image/*" style="display:none">
+    <input type="file" id="photo2" accept="image/*" multiple style="display:none">
     <img id="photoBox" class="photoBox" style="display:none">
     <label>MARKA</label><input id="f_brand" placeholder="Örn: Ernest Borel">
     <label>MODEL</label><input id="f_model" placeholder="Örn: Space Gem">
@@ -129,26 +132,33 @@ function render(){
   document.getElementById('sPaid').textContent=fmt(watches.reduce((s,w)=>s+(+w.paid||0),0));
 }
 
-function handlePhoto(e){
-  const f=e.target.files[0]; if(!f)return;
-  const r=new FileReader();
-  r.onload=ev=>{
-    // sıkıştır: en uzun kenar 1200px, JPEG %82 (depo kotasını korur)
-    const img=new Image();
-    img.onload=()=>{
-      const s=Math.min(1,1200/Math.max(img.width,img.height));
-      const c=document.createElement('canvas');
-      c.width=Math.round(img.width*s); c.height=Math.round(img.height*s);
-      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-      photoData=c.toDataURL('image/jpeg',0.82);
-      const b=document.getElementById('photoBox'); b.src=photoData; b.style.display='block';
+function handlePhoto(e, mode){
+  const files=[...e.target.files].slice(0,8); if(!files.length)return;
+  const out=new Array(files.length); let done=0;
+  files.forEach((f,i)=>{
+    const r=new FileReader();
+    r.onload=ev=>{
+      const img=new Image();
+      img.onload=()=>{
+        // sıkıştır: en uzun kenar 1200px, JPEG %82 (depo kotasını korur)
+        const s=Math.min(1,1200/Math.max(img.width,img.height));
+        const c=document.createElement('canvas');
+        c.width=Math.round(img.width*s); c.height=Math.round(img.height*s);
+        c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+        out[i]=c.toDataURL('image/jpeg',0.82);
+        if(++done===files.length){
+          // kamera: üzerine ekle / galeri: tamamını değiştir
+          photoData = mode==='ekle' ? (photoData||[]).concat(out) : out;
+          const b=document.getElementById('photoBox'); b.src=photoData[0]; b.style.display='block';
+        }
+      };
+      img.src=ev.target.result;
     };
-    img.src=ev.target.result;
-  };
-  r.readAsDataURL(f);
+    r.readAsDataURL(f);
+  });
 }
-document.getElementById('photo').onchange=handlePhoto;
-document.getElementById('photo2').onchange=handlePhoto;
+document.getElementById('photo').onchange=e=>handlePhoto(e,'ekle');
+document.getElementById('photo2').onchange=e=>handlePhoto(e,'yeni');
 
 function openAdd(){editId=null;photoData=null;
   document.getElementById('addTitle').textContent='Saat Ekle';
@@ -173,8 +183,9 @@ function saveWatch(){
   if(!photoData&&!editId){alert('Önce fotoğraf ekle');return}
   if(!applyAI()&&editId==null){} // AI opsiyonel
   const g=id=>document.getElementById(id).value.trim();
-  const w={id:editId||Date.now(),photo:photoData||undefined,brand:g('f_brand'),model:g('f_model'),year:g('f_year'),
+  const w={id:editId||Date.now(),brand:g('f_brand'),model:g('f_model'),year:g('f_year'),
     move:g('f_move'),cs:g('f_case'),strap:g('f_strap'),paid:g('f_paid'),value:g('f_value'),notes:g('f_notes'),ai:!!document.getElementById('f_ai').value.trim()};
+  if(photoData){w.photo=photoData[0]; w.photos=photoData;}
   if(editId){const i=watches.findIndex(x=>x.id==editId); watches[i]={...watches[i],...w};}
   else watches.push(w);
   save();render();closeM('addModal');
@@ -182,9 +193,12 @@ function saveWatch(){
 
 function openDetail(id){
   const w=watches.find(x=>x.id==id);
+  const plist=(w.photos&&w.photos.length?w.photos:[w.photo]).filter(Boolean);
+  const thumbs=plist.length>1?`<div class="thumbs">${plist.map((p,i)=>`<img class="th${i===0?' on':''}" src="${p}" onclick="swapHero(this)">`).join('')}</div>`:'';
   document.getElementById('detailSheet').innerHTML=`
     <button class="close" onclick="closeM('detailModal')">✕</button>
-    <img class="hero" src="${w.photo}">
+    <img class="hero" id="heroImg" src="${w.photo}">
+    ${thumbs}
     <h2>${esc(w.brand)} ${esc(w.model)} ${w.ai?'<span class="aiBadge">AI</span>':''}</h2>
     <div class="row"><span class="k">Üretim Yılı</span><span class="v">${esc(w.year)||'—'}</span></div>
     <div class="row"><span class="k">Mekanizma</span><span class="v">${esc(w.move)||'—'}</span></div>
@@ -210,6 +224,12 @@ function editWatch(id){const w=watches.find(x=>x.id==id);editId=id;photoData=nul
 
 function delWatch(id){if(!confirm('Bu saati silmek istediğine emin misin?'))return;
   watches=watches.filter(x=>x.id!=id);save();render();closeM('detailModal');}
+
+function swapHero(el){
+  document.getElementById('heroImg').src=el.src;
+  document.querySelectorAll('.thumbs .th').forEach(t=>t.classList.remove('on'));
+  el.classList.add('on');
+}
 
 function closeM(id){document.getElementById(id).classList.remove('on')}
 
