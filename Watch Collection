@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0e0e12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Baraka Antika — Saat Koleksiyonu</title>
+<style>
+  :root{--bg:#0e0e12;--card:#17171d;--gold:#c9a961;--white:#f5f3ee;--mut:#8f8d86;--line:#2a2a32}
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{background:var(--bg);color:var(--white);font-family:-apple-system,'Segoe UI',Roboto,sans-serif;padding-bottom:90px}
+  header{padding:calc(env(safe-area-inset-top,0px) + 16px) 16px 12px;position:sticky;top:0;background:linear-gradient(var(--bg) 75%,transparent);z-index:5}
+  h1{font-size:20px;letter-spacing:2px;color:var(--gold);font-weight:700}
+  .sub{font-size:12px;color:var(--mut);margin-top:2px}
+  .stats{display:flex;gap:10px;margin-top:10px}
+  .stat{flex:1;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+  .stat b{display:block;font-size:17px;color:var(--white)}
+  .stat span{font-size:11px;color:var(--mut)}
+  #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;padding:12px 16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;cursor:pointer;transition:transform .12s}
+  .card:active{transform:scale(.97)}
+  .card img{width:100%;aspect-ratio:1;object-fit:cover;background:#0a0a0e;display:block}
+  .card .cinfo{padding:9px 11px}
+  .card .cbrand{font-size:14px;font-weight:700;letter-spacing:.5px}
+  .card .cmodel{font-size:12px;color:var(--gold);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .card .cyear{font-size:11px;color:var(--mut);margin-top:2px}
+  .fab{position:fixed;right:18px;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);width:58px;height:58px;border-radius:50%;background:var(--gold);color:#0e0e12;font-size:34px;border:none;cursor:pointer;box-shadow:0 6px 22px rgba(201,169,97,.45);z-index:6;display:flex;align-items:center;justify-content:center}
+  .fab2{position:fixed;right:18px;bottom:calc(env(safe-area-inset-bottom,0px) + 86px);z-index:6}
+  .mini{background:var(--card);color:var(--mut);border:1px solid var(--line);border-radius:20px;padding:8px 14px;font-size:12px;cursor:pointer}
+  .mini:active{color:var(--gold)}
+  .modal{position:fixed;inset:0;background:rgba(10,10,14,.82);z-index:10;display:none;align-items:flex-end;justify-content:center}
+  .modal.on{display:flex}
+  .sheet{background:var(--card);width:100%;max-width:640px;max-height:92vh;overflow-y:auto;border-radius:20px 20px 0 0;padding:14px 18px calc(env(safe-area-inset-bottom,0px) + 20px);-webkit-overflow-scrolling:touch}
+  .sheet img.hero{width:100%;border-radius:14px;max-height:46vh;object-fit:contain;background:#0a0a0e}
+  .row{display:flex;justify-content:space-between;gap:10px;padding:9px 2px;border-bottom:1px solid var(--line);font-size:14px}
+  .row .k{color:var(--mut);white-space:nowrap}
+  .row .v{text-align:right;font-weight:600}
+  label{display:block;font-size:11px;color:var(--mut);margin:11px 0 4px;letter-spacing:.5px}
+  input,textarea{width:100%;background:#0e0e12;border:1px solid var(--line);border-radius:9px;color:var(--white);padding:10px;font-size:15px}
+  textarea{min-height:74px;font-family:ui-monospace,monospace;font-size:12px}
+  input:focus,textarea:focus{outline:1px solid var(--gold)}
+  .btn{width:100%;margin-top:16px;background:var(--gold);border:none;border-radius:11px;padding:13px;font-size:16px;font-weight:700;color:#0e0e12;cursor:pointer}
+  .btn.gray{background:#26262e;color:var(--white)}
+  .btn.red{background:transparent;color:#e07a6a;border:1px solid #5a3230}
+  .photoBtn{border:1.5px dashed var(--gold);border-radius:11px;padding:22px;text-align:center;color:var(--gold);font-size:14px;cursor:pointer}
+  .photoBox{width:100%;margin-top:8px;border-radius:11px;max-height:230px;object-fit:contain;background:#0a0a0e}
+  .close{float:right;background:none;border:none;color:var(--mut);font-size:22px;cursor:pointer;padding:2px 8px}
+  h2{font-size:17px;margin:10px 0 4px}
+  .aiBadge{display:inline-block;font-size:10px;color:#0e0e12;background:var(--gold);border-radius:5px;padding:2px 7px;font-weight:800;letter-spacing:.5px;margin-left:6px;vertical-align:2px}
+  .hint{font-size:11px;color:var(--mut);margin-top:4px;line-height:1.5}
+  .empty{padding:60px 24px;text-align:center;color:var(--mut);font-size:14px;line-height:1.7}
+</style>
+</head>
+<body>
+<header>
+  <h1>BARAKA ANTİKA</h1>
+  <div class="sub">Saat Koleksiyonu</div>
+  <div class="stats">
+    <div class="stat"><b id="sCount">0</b><span>SAAT</span></div>
+    <div class="stat"><b id="sValue">—</b><span>TOPLAM PİYASA</span></div>
+    <div class="stat"><b id="sPaid">—</b><span>TOPLAM ALIŞ</span></div>
+  </div>
+</header>
+<div id="grid"></div>
+<div class="empty" id="empty">Henüz saat eklenmedi.<br>Sağ alttaki + ile ilk saatinin fotoğrafını ekle.</div>
+<button class="fab" onclick="openAdd()">+</button>
+<div style="position:fixed;left:18px;bottom:calc(env(safe-area-inset-bottom,0px) + 18px)" class="fab2">
+  <button class="mini" onclick="exportJSON()">Yedekle</button>
+  <button class="mini" onclick="document.getElementById('imp').click()">Geri Yükle</button>
+  <input type="file" id="imp" accept=".json" style="display:none" onchange="importJSON(this)">
+</div>
+
+<div class="modal" id="detailModal" onclick="if(event.target===this)closeM('detailModal')">
+  <div class="sheet" id="detailSheet"></div>
+</div>
+
+<div class="modal" id="addModal" onclick="if(event.target===this)closeM('addModal')">
+  <div class="sheet">
+    <button class="close" onclick="closeM('addModal')">✕</button>
+    <h2 id="addTitle">Saat Ekle</h2>
+    <div class="photoBtn" id="photoBtn" onclick="document.getElementById('photo').click()">📷 Fotoğraf Çek veya Seç</div>
+    <input type="file" id="photo" accept="image/*" capture="environment" style="display:none">
+    <img id="photoBox" class="photoBox" style="display:none">
+    <label>MARKA</label><input id="f_brand" placeholder="Örn: Ernest Borel">
+    <label>MODEL</label><input id="f_model" placeholder="Örn: Space Gem">
+    <label>ÜRETİM YILI</label><input id="f_year" placeholder="Örn: 1968">
+    <label>MEKANİZMA</label><input id="f_move" placeholder="Örn: Otomatik, 17 jewels">
+    <label>KASA / ÇAP</label><input id="f_case" placeholder="Örn: Çelik, 36mm">
+    <label>KORDON</label><input id="f_strap" placeholder="Örn: Deri, siyah">
+    <label>ALIŞ FİYATI (TL)</label><input id="f_paid" type="number" inputmode="numeric">
+    <label>PİYASA DEĞERİ (TL)</label><input id="f_value" type="number" inputmode="numeric">
+    <label>NOTLAR</label><textarea id="f_notes" style="font-family:inherit;font-size:15px" placeholder="Nereden alındı, durumu..."></textarea>
+    <label>AI BİLGİ KARTI (Hermes'ten gelen JSON)</label>
+    <textarea id="f_ai" placeholder='Hermes "bu saati araştır" dediğinde ürettiği JSON kartını buraya yapıştır — yıl, model, teknik özellikler ve piyasa değeri otomatik dolar'></textarea>
+    <div class="hint">Fotoğrafı sohbete atıp "araştır" demen yeterli; kartı buraya yapıştırınca alanlar otomatik dolar.</div>
+    <button class="btn" onclick="saveWatch()">Kaydet</button>
+  </div>
+</div>
+
+<script>
+const DB='baraka_saatler_v1';
+let watches=JSON.parse(localStorage.getItem(DB)||'[]');
+let editId=null, photoData=null;
+
+function fmt(n){return n?Number(n).toLocaleString('tr-TR')+' ₺':'—'}
+function save(){localStorage.setItem(DB,JSON.stringify(watches))}
+function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+
+function render(){
+  const g=document.getElementById('grid');
+  g.innerHTML=watches.map(w=>`
+    <div class="card" onclick="openDetail(${w.id})">
+      <img src="${w.photo}" alt="">
+      <div class="cinfo">
+        <div class="cbrand">${esc(w.brand)}${w.ai?' <span class="aiBadge">AI</span>':''}</div>
+        <div class="cmodel">${esc(w.model)}</div>
+        <div class="cyear">${esc(w.year)}</div>
+      </div>
+    </div>`).join('');
+  document.getElementById('empty').style.display=watches.length?'none':'block';
+  document.getElementById('sCount').textContent=watches.length;
+  document.getElementById('sValue').textContent=fmt(watches.reduce((s,w)=>s+(+w.value||0),0));
+  document.getElementById('sPaid').textContent=fmt(watches.reduce((s,w)=>s+(+w.paid||0),0));
+}
+
+document.getElementById('photo').onchange=e=>{
+  const f=e.target.files[0]; if(!f)return;
+  const r=new FileReader();
+  r.onload=ev=>{photoData=ev.target.result;
+    const b=document.getElementById('photoBox'); b.src=photoData; b.style.display='block';
+    document.getElementById('photoBtn').textContent='Fotoğraf değiştir';};
+  r.readAsDataURL(f);
+};
+
+function openAdd(){editId=null;photoData=null;
+  document.getElementById('addTitle').textContent='Saat Ekle';
+  ['f_brand','f_model','f_year','f_move','f_case','f_strap','f_paid','f_value','f_notes','f_ai'].forEach(i=>document.getElementById(i).value='');
+  const b=document.getElementById('photoBox');b.style.display='none';document.getElementById('photoBtn').textContent='📷 Fotoğraf Çek veya Seç';
+  document.getElementById('addModal').classList.add('on');}
+
+function applyAI(){
+  const t=document.getElementById('f_ai').value.trim(); if(!t)return false;
+  try{
+    const j=JSON.parse(t);
+    const set=(id,v)=>{const el=document.getElementById(id); if(v!=null&&el&&!el.value) el.value=v};
+    set('f_brand',j.marka); set('f_model',j.model); set('f_year',j.uretim_yili||j.yil);
+    set('f_move',j.mekanizma); set('f_case',j.kasa); set('f_strap',j.kordon);
+    if(j.piyasa_degeri!=null&&!document.getElementById('f_value').value) document.getElementById('f_value').value=j.piyasa_degeri;
+    if(j.arasturma&&!document.getElementById('f_notes').value) document.getElementById('f_notes').value=j.arasturma;
+    return true;
+  }catch(e){alert('JSON okunamadı: '+e.message);return false}
+}
+
+function saveWatch(){
+  if(!photoData&&!editId){alert('Önce fotoğraf ekle');return}
+  if(!applyAI()&&editId==null){} // AI opsiyonel
+  const g=id=>document.getElementById(id).value.trim();
+  const w={id:editId||Date.now(),photo:photoData||undefined,brand:g('f_brand'),model:g('f_model'),year:g('f_year'),
+    move:g('f_move'),cs:g('f_case'),strap:g('f_strap'),paid:g('f_paid'),value:g('f_value'),notes:g('f_notes'),ai:!!document.getElementById('f_ai').value.trim()};
+  if(editId){const i=watches.findIndex(x=>x.id==editId); watches[i]={...watches[i],...w};}
+  else watches.push(w);
+  save();render();closeM('addModal');
+}
+
+function openDetail(id){
+  const w=watches.find(x=>x.id==id);
+  document.getElementById('detailSheet').innerHTML=`
+    <button class="close" onclick="closeM('detailModal')">✕</button>
+    <img class="hero" src="${w.photo}">
+    <h2>${esc(w.brand)} ${esc(w.model)} ${w.ai?'<span class="aiBadge">AI</span>':''}</h2>
+    <div class="row"><span class="k">Üretim Yılı</span><span class="v">${esc(w.year)||'—'}</span></div>
+    <div class="row"><span class="k">Mekanizma</span><span class="v">${esc(w.move)||'—'}</span></div>
+    <div class="row"><span class="k">Kasa / Çap</span><span class="v">${esc(w.cs)||'—'}</span></div>
+    <div class="row"><span class="k">Kordon</span><span class="v">${esc(w.strap)||'—'}</span></div>
+    <div class="row"><span class="k">Alış Fiyatı</span><span class="v">${fmt(w.paid)}</span></div>
+    <div class="row"><span class="k">Piyasa Değeri</span><span class="v" style="color:var(--gold)">${fmt(w.value)}</span></div>
+    <div class="row"><span class="k">Notlar</span><span class="v">${esc(w.notes)||'—'}</span></div>
+    <button class="btn" onclick="editWatch(${w.id})">Düzenle</button>
+    <button class="btn red" onclick="delWatch(${w.id})">Sil</button>`;
+  document.getElementById('detailModal').classList.add('on');
+}
+
+function editWatch(id){const w=watches.find(x=>x.id==id);editId=id;photoData=null;
+  document.getElementById('addTitle').textContent='Düzenle';
+  document.getElementById('f_brand').value=w.brand;document.getElementById('f_model').value=w.model;
+  document.getElementById('f_year').value=w.year;document.getElementById('f_move').value=w.move;
+  document.getElementById('f_case').value=w.cs;document.getElementById('f_strap').value=w.strap;
+  document.getElementById('f_paid').value=w.paid;document.getElementById('f_value').value=w.value;
+  document.getElementById('f_notes').value=w.notes;document.getElementById('f_ai').value='';
+  const b=document.getElementById('photoBox');b.src=w.photo;b.style.display='block';
+  closeM('detailModal');document.getElementById('addModal').classList.add('on');}
+
+function delWatch(id){if(!confirm('Bu saati silmek istediğine emin misin?'))return;
+  watches=watches.filter(x=>x.id!=id);save();render();closeM('detailModal');}
+
+function closeM(id){document.getElementById(id).classList.remove('on')}
+
+function exportJSON(){const b=new Blob([JSON.stringify(watches)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='saat_koleksiyonu_yedek.json';a.click();}
+function importJSON(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();
+  r.onload=e=>{try{const j=JSON.parse(e.target.result);if(!Array.isArray(j))throw 0;
+    watches=j;save();render();alert(j.length+' saat geri yüklendi');}catch(_){alert('Geçersiz yedek dosyası')}};
+  r.readAsText(f);}
+
+render();
+</script>
+</body>
+</html>
