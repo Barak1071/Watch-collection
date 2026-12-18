@@ -72,6 +72,7 @@
 <div style="position:fixed;left:18px;bottom:calc(env(safe-area-inset-bottom,0px) + 18px)" class="fab2">
   <button class="mini" onclick="exportJSON()">Yedekle</button>
   <button class="mini" onclick="document.getElementById('imp').click()">Geri Yükle</button>
+  <button class="mini" onclick="openSettings()">AI Anahtar</button>
   <input type="file" id="imp" accept=".json" style="display:none" onchange="importJSON(this)">
 </div>
 
@@ -82,12 +83,10 @@
     <p style="font-size:13px;color:#8f8d86;line-height:1.7;margin-top:8px">
       Fotoğrafları yapay zekâ ile tanımak için <b>ücretsiz</b> bir API anahtarı gerekiyor (tek seferlik, ~2 dakika).
       <br><br>
-      🟢 <b>Önerilen — kart istemez:</b><br>
-      1. <b>console.groq.com</b> adresini aç (Google hesabınla gir)<br>
-      2. Sol menüden <b>"API Keys"</b> → <b>"Create API Key"</b> → kopyala<br>
-      3. Aşağıya yapıştır → Kaydet
-      <br><br>
-      🟡 Alternatifler: <b>aistudio.google.com</b> (Gemini — kart isteyebilir), <b>console.mistral.ai</b> (Mistral). Anahtar türü otomatik algılanır.
+      🟢 <b>Kart istemeyen iki seçenek:</b><br>
+      • <b>Groq:</b> console.groq.com → API Keys → Create API Key<br>
+      • <b>Mistral:</b> console.mistral.ai → API Keys → Create new key<br>
+      Anahtarı kopyalayıp aşağıya yapıştır → Kaydet. Anahtar türü otomatik algılanır.
       <br><br>
       🔒 Anahtar sadece bu telefonun hafızasında saklanır, hiçbir yere gönderilmez.
     </p>
@@ -132,7 +131,7 @@
 const DB='baraka_saatler_v1';
 // SITE ANAHTARI: Groq konsolundan aldığın gsk_ anahtarını tırnakların arasına yapıştır.
 // DİKKAT: Bu anahtar sayfayı açan herkes tarafından görülebilir — siteye özel, yedek bir anahtar kullan!
-let SITE_KEY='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';
+let SITE_KEY='';
 let watches=JSON.parse(localStorage.getItem(DB)||'[]');
 let editId=null, photoData=null;
 
@@ -316,7 +315,11 @@ async function scanWatch(){
     }catch(e){lastErr=e.message}
   }
   btn.disabled=false; btn.textContent=old;
-  if(!text){alert('Tarama başarısız: '+(lastErr||'yanıt alınamadı'));return}
+  if(!text){
+    const yetkisiz=String(lastErr||'').includes('Invalid')||String(lastErr).includes('401')||String(lastErr).toLowerCase().includes('unauthor');
+    alert('Tarama başarısız: '+(lastErr||'yanıt alınamadı')+(yetkisiz?' — Kendi ücretsiz anahtarını girip tekrar dene:':''));
+    if(yetkisiz)openSettings();
+    return}
   text=text.replace(/```json|```/g,'').trim();
   try{
     document.getElementById('f_ai').value=JSON.stringify(JSON.parse(text));
