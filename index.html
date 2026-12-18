@@ -72,7 +72,26 @@
 <div style="position:fixed;left:18px;bottom:calc(env(safe-area-inset-bottom,0px) + 18px)" class="fab2">
   <button class="mini" onclick="exportJSON()">Yedekle</button>
   <button class="mini" onclick="document.getElementById('imp').click()">Geri Yükle</button>
+  <button class="mini" onclick="openSettings()">AI Anahtar</button>
   <input type="file" id="imp" accept=".json" style="display:none" onchange="importJSON(this)">
+</div>
+
+<div class="modal" id="setModal" onclick="if(event.target===this)closeM('setModal')">
+  <div class="sheet">
+    <button class="close" onclick="closeM('setModal')">✕</button>
+    <h2>AI Tarama Ayarları</h2>
+    <p style="font-size:13px;color:#8f8d86;line-height:1.7;margin-top:8px">
+      Fotoğrafları yapay zekâ ile tanımak için <b>ücretsiz</b> bir Google Gemini API anahtarı gerekiyor (tek seferlik, 2 dakika):
+      <br><br>
+      1. <b>aistudio.google.com</b> adresini aç (Google hesabınla gir)<br>
+      2. <b>"Get API key"</b> → <b>"Create API key"</b> → anahtarı kopyala<br>
+      3. Aşağıya yapıştır → Kaydet
+      <br><br>
+      🔒 Anahtar sadece bu telefonun hafızasında saklanır, hiçbir yere gönderilmez.
+    </p>
+    <label>GEMINI API ANAHTARI</label><input id="f_key" placeholder="AIza...">
+    <button class="btn" onclick="saveKey()">Kaydet</button>
+  </div>
 </div>
 
 <div class="modal" id="detailModal" onclick="if(event.target===this)closeM('detailModal')">
@@ -90,6 +109,7 @@
     <input type="file" id="photo" accept="image/*" capture="environment" style="display:none">
     <input type="file" id="photo2" accept="image/*" multiple style="display:none">
     <img id="photoBox" class="photoBox" style="display:none">
+    <button class="btn gray" id="scanBtn" onclick="scanWatch()" style="margin-top:12px">🔍 Fotoğrafları Yapay Zekâ ile Tara</button>
     <label>MARKA</label><input id="f_brand" placeholder="Örn: Ernest Borel">
     <label>MODEL</label><input id="f_model" placeholder="Örn: Space Gem">
     <label>ÜRETİM YILI</label><input id="f_year" placeholder="Örn: 1968">
@@ -232,6 +252,51 @@ function swapHero(el){
 }
 
 function closeM(id){document.getElementById(id).classList.remove('on')}
+
+const GEMINI_MODELS=['gemini-2.5-flash','gemini-flash-latest','gemini-2.0-flash'];
+
+function openSettings(){
+  document.getElementById('f_key').value=localStorage.getItem('gemini_key')||'';
+  document.getElementById('setModal').classList.add('on');
+}
+function saveKey(){
+  const k=document.getElementById('f_key').value.trim();
+  if(k) localStorage.setItem('gemini_key',k); else localStorage.removeItem('gemini_key');
+  closeM('setModal');
+}
+
+async function scanWatch(){
+  const key=localStorage.getItem('gemini_key');
+  if(!key){alert('Önce ücretsiz Gemini API anahtarını gir (2 dakika sürer).');openSettings();return}
+  if(!photoData||!photoData.length){alert('Önce fotoğraf ekle');return}
+  const btn=document.getElementById('scanBtn'); const old=btn.textContent;
+  btn.disabled=true; btn.textContent='⏳ Fotoğraflar taranıyor...';
+  const prompt='Sen vintage saat uzmanısın. Fotoğraf(lar)daki saati incele ve SADECE aşağıdaki JSON şemasında, Türkçe, başka hiçbir metin olmadan yanıt ver: {"marka":"","model":"","uretim_yili":"","mekanizma":"","kasa":"","kordon":"","piyasa_degeri":0,"arasturma":""}. piyasa_degeri TL cinsinden tam sayı tahmin olsun (1 USD ≈ 51 TL). arasturma alanına 2-3 cümle değerlendirme yaz; emin olmadıklarını "tahmin" olarak belirt. Emin olamadığın alanları boş bırak.';
+  const parts=[{text:prompt}];
+  photoData.slice(0,3).forEach(d=>parts.push({inline_data:{mime_type:'image/jpeg',data:d.split(',')[1]}}));
+  let text=null,lastErr=null;
+  for(const m of GEMINI_MODELS){
+    try{
+      const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+encodeURIComponent(key),
+        {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:parts}]})});
+      const j=await r.json();
+      if(!r.ok){lastErr=(j.error&&j.error.message)||('HTTP '+r.status);continue}
+      text=j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts&&j.candidates[0].content.parts[0].text;
+      if(text)break;
+    }catch(e){lastErr=e.message}
+  }
+  btn.disabled=false; btn.textContent=old;
+  if(!text){alert('Tarama başarısız: '+(lastErr||'yanıt alınamadı'));return}
+  text=text.replace(/```json|```/g,'').trim();
+  try{
+    document.getElementById('f_ai').value=JSON.stringify(JSON.parse(text));
+    applyAI();
+    alert('✓ Bilgiler otomatik dolduruldu. Kontrol edip düzeltmek istersen alanları değiştirebilirsin.');
+  }catch(e){
+    document.getElementById('f_ai').value=text;
+    alert('Yanıt JSON formatında değildi; metin AI kartı alanına yazıldı, alanları elle doldurabilirsin.');
+  }
+}
 
 function exportJSON(){const b=new Blob([JSON.stringify(watches)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='saat_koleksiyonu_yedek.json';a.click();}
