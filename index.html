@@ -131,7 +131,7 @@
 const DB='baraka_saatler_v1';
 // SITE ANAHTARI: Groq konsolundan aldığın gsk_ anahtarını tırnakların arasına yapıştır.
 // DİKKAT: Bu anahtar sayfayı açan herkes tarafından görülebilir — siteye özel, yedek bir anahtar kullan!
-let SITE_KEY='';
+let SITE_KEY=***
 let watches=JSON.parse(localStorage.getItem(DB)||'[]');
 let editId=null, photoData=null;
 
@@ -262,12 +262,14 @@ function closeM(id){document.getElementById(id).classList.remove('on')}
 const MODELS={
   gemini:['gemini-2.5-flash','gemini-flash-latest','gemini-2.0-flash'],
   groq:['meta-llama/llama-4-scout-17b-16e-instruct','meta-llama/llama-4-maverick-17b-128e-instruct','llama-3.2-11b-vision-preview'],
-  mistral:['pixtral-12b-2409','mistral-small-latest']
+  mistral:['pixtral-12b-2409','mistral-small-latest'],
+  hf:['Qwen/Qwen3-VL-8B-Instruct','Qwen/Qwen2.5-VL-72B-Instruct','meta-llama/Llama-4-Scout-17B-16E-Instruct'] 
 };
 function providerOf(key){
   if(key.startsWith('AIza'))return 'gemini';
   if(key.startsWith('gsk_'))return 'groq';
   return 'mistral';
+  if(key.startsWith('hf_'))return 'hf';
 }
 
 function openSettings(){
@@ -301,7 +303,7 @@ async function scanWatch(){
         if(!r.ok){lastErr=(j.error&&j.error.message)||('HTTP '+r.status);continue}
         text=j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts&&j.candidates[0].content.parts[0].text;
       }else{
-        const api=prov==='groq'?'https://api.groq.com/openai/v1/chat/completions':'https://api.mistral.ai/v1/chat/completions';
+        const api=prov==='groq'?'https://api.groq.com/openai/v1/chat/completions':prov==='hf'?'https://router.huggingface.co/v1/chat/completions':'https://api.mistral.ai/v1/chat/completions';
         const content=[{type:'text',text:prompt}];
         photoData.slice(0,3).forEach(d=>content.push({type:'image_url',image_url:{url:d}}));
         r=await fetch(api,{method:'POST',
