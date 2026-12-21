@@ -265,7 +265,8 @@ const MODELS={
   hf:['Qwen/Qwen3-VL-8B-Instruct','Qwen/Qwen2.5-VL-72B-Instruct','meta-llama/Llama-4-Scout-17B-16E-Instruct']
 };
 function providerOf(key){
-  if(key.startsWith('AIza'))return 'gemini';
+  // Google AI Studio anahtarları eski AIza ve yeni AQ. biçimlerinde olabilir.
+  if(key.startsWith('AIza')||key.startsWith('AQ.'))return 'gemini';
   if(key.startsWith('gsk_'))return 'groq';
   if(key.startsWith('hf_'))return 'hf';
   return 'mistral';
