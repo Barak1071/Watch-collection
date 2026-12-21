@@ -126,6 +126,15 @@
     <label>MEKANİZMA</label><input id="f_move" placeholder="Örn: Otomatik, 17 jewels">
     <label>KASA / ÇAP</label><input id="f_case" placeholder="Örn: Çelik, 36mm">
     <label>KORDON</label><input id="f_strap" placeholder="Örn: Deri, siyah">
+    <h2 style="color:var(--gold);margin-top:18px">Parça Orijinalliği ve Kondisyon</h2>
+    <div class="hint">Her alanı “Orijinal”, “Değişmiş” veya “Bilinmiyor” şeklinde belirt; detay ekleyebilirsin. Doğrulanamayan parçayı orijinal varsayma.</div>
+    <label>MEKANİZMA / İÇ AKSAMLAR</label><input id="f_movementParts" placeholder="Orijinal / servis görmüş / parça değişmiş / bilinmiyor">
+    <label>KADRAN</label><input id="f_dial" placeholder="Orijinal / yeniden boyanmış / değişmiş / bilinmiyor">
+    <label>AKREP - YELKOVAN</label><input id="f_hands" placeholder="Orijinal / değişmiş / bilinmiyor">
+    <label>TEPE (KURMA KOLU)</label><input id="f_crown" placeholder="Orijinal imzalı / muadil / değişmiş / bilinmiyor">
+    <label>CAM / MİKA</label><input id="f_crystal" placeholder="Orijinal / servis değişimi / aftermarket / bilinmiyor">
+    <label>KORDON / TOKA</label><input id="f_buckle" placeholder="Orijinal / markalı toka / muadil / değişmiş / bilinmiyor">
+    <label>KASA / BEZEL DURUMU</label><input id="f_caseCondition" placeholder="Parlatma, aşınma, kaplama kaybı, parça değişimi...">
     <label>ALIŞ FİYATI (TL)</label><input id="f_paid" type="number" inputmode="numeric">
     <label>REFERANS / MODEL KODU</label><input id="f_ref" placeholder="Arka kapak veya katalog referansı">
     <h2 style="color:var(--gold);margin-top:16px">Türkiye Piyasası (TL)</h2>
@@ -225,7 +234,7 @@ document.getElementById('photo2').onchange=e=>handlePhoto(e,'yeni');
 function openAdd(){editId=null;photoData=null;photoSetScanned=false;document.getElementById('editRevalueBtn').style.display='block';
   document.getElementById('photo').value='';document.getElementById('photo2').value='';
   document.getElementById('addTitle').textContent='Saat Ekle';
-  ['f_brand','f_model','f_year','f_move','f_case','f_strap','f_paid','f_ref','f_value','f_low','f_high','f_global_value','f_global_low','f_global_high','f_global_conf','f_global_method','f_global_sources','f_date','f_conf','f_method','f_sources','f_notes','f_ai'].forEach(i=>document.getElementById(i).value='');
+  ['f_brand','f_model','f_year','f_move','f_case','f_strap','f_movementParts','f_dial','f_hands','f_crown','f_crystal','f_buckle','f_caseCondition','f_paid','f_ref','f_value','f_low','f_high','f_global_value','f_global_low','f_global_high','f_global_conf','f_global_method','f_global_sources','f_date','f_conf','f_method','f_sources','f_notes','f_ai'].forEach(i=>document.getElementById(i).value='');
   const b=document.getElementById('photoBox');b.style.display='none';
   document.getElementById('addModal').classList.add('on');}
 
@@ -258,7 +267,7 @@ function saveWatch(){
   if(!applyAI()&&editId==null){} // AI opsiyonel
   const g=id=>document.getElementById(id).value.trim();
   const w={id:editId||Date.now(),brand:g('f_brand'),model:g('f_model'),year:g('f_year'),
-    move:g('f_move'),cs:g('f_case'),strap:g('f_strap'),paid:g('f_paid'),ref:g('f_ref'),value:g('f_value'),low:g('f_low'),high:g('f_high'),globalValue:g('f_global_value'),globalLow:g('f_global_low'),globalHigh:g('f_global_high'),globalConfidence:g('f_global_conf'),globalMethod:g('f_global_method'),globalSources:g('f_global_sources'),valuationDate:g('f_date'),confidence:g('f_conf'),method:g('f_method'),sources:g('f_sources'),notes:g('f_notes'),ai:!!document.getElementById('f_ai').value.trim()};
+    move:g('f_move'),cs:g('f_case'),strap:g('f_strap'),movementParts:g('f_movementParts'),dial:g('f_dial'),hands:g('f_hands'),crown:g('f_crown'),crystal:g('f_crystal'),buckle:g('f_buckle'),caseCondition:g('f_caseCondition'),paid:g('f_paid'),ref:g('f_ref'),value:g('f_value'),low:g('f_low'),high:g('f_high'),globalValue:g('f_global_value'),globalLow:g('f_global_low'),globalHigh:g('f_global_high'),globalConfidence:g('f_global_conf'),globalMethod:g('f_global_method'),globalSources:g('f_global_sources'),valuationDate:g('f_date'),confidence:g('f_conf'),method:g('f_method'),sources:g('f_sources'),notes:g('f_notes'),ai:!!document.getElementById('f_ai').value.trim()};
   if(photoData){w.photo=photoData[0]; w.photos=photoData;}
   if(editId){
     const i=watches.findIndex(x=>x.id==editId),old=watches[i]||{};
@@ -282,6 +291,14 @@ function openDetail(id){
     <div class="row"><span class="k">Mekanizma</span><span class="v">${esc(w.move)||'—'}</span></div>
     <div class="row"><span class="k">Kasa / Çap</span><span class="v">${esc(w.cs)||'—'}</span></div>
     <div class="row"><span class="k">Kordon</span><span class="v">${esc(w.strap)||'—'}</span></div>
+    <h2 style="color:var(--gold);margin-top:16px">Parça Orijinalliği ve Kondisyon</h2>
+    <div class="row"><span class="k">Mekanizma / iç aksam</span><span class="v">${esc(w.movementParts)||'Bilinmiyor'}</span></div>
+    <div class="row"><span class="k">Kadran</span><span class="v">${esc(w.dial)||'Bilinmiyor'}</span></div>
+    <div class="row"><span class="k">Akrep - yelkovan</span><span class="v">${esc(w.hands)||'Bilinmiyor'}</span></div>
+    <div class="row"><span class="k">Tepe</span><span class="v">${esc(w.crown)||'Bilinmiyor'}</span></div>
+    <div class="row"><span class="k">Cam / mika</span><span class="v">${esc(w.crystal)||'Bilinmiyor'}</span></div>
+    <div class="row"><span class="k">Kordon / toka</span><span class="v">${esc(w.buckle)||'Bilinmiyor'}</span></div>
+    <div class="row"><span class="k">Kasa / bezel</span><span class="v">${esc(w.caseCondition)||'Bilinmiyor'}</span></div>
     <div class="row"><span class="k">Alış Fiyatı</span><span class="v">${fmt(w.paid)}</span></div>
     <div class="row"><span class="k">Referans</span><span class="v">${esc(w.ref)||'—'}</span></div>
     <h2 style="color:var(--gold);margin-top:16px">Türkiye Piyasası</h2>
@@ -309,7 +326,7 @@ function editWatch(id){const w=watches.find(x=>x.id==id);editId=id;photoData=nul
   document.getElementById('addTitle').textContent='Düzenle';
   document.getElementById('f_brand').value=w.brand;document.getElementById('f_model').value=w.model;
   document.getElementById('f_year').value=w.year;document.getElementById('f_move').value=w.move;
-  document.getElementById('f_case').value=w.cs;document.getElementById('f_strap').value=w.strap;
+  document.getElementById('f_case').value=w.cs;document.getElementById('f_strap').value=w.strap;document.getElementById('f_movementParts').value=w.movementParts||'';document.getElementById('f_dial').value=w.dial||'';document.getElementById('f_hands').value=w.hands||'';document.getElementById('f_crown').value=w.crown||'';document.getElementById('f_crystal').value=w.crystal||'';document.getElementById('f_buckle').value=w.buckle||'';document.getElementById('f_caseCondition').value=w.caseCondition||'';
   document.getElementById('f_paid').value=w.paid;document.getElementById('f_ref').value=w.ref||'';document.getElementById('f_value').value=w.value;
   document.getElementById('f_low').value=w.low||'';document.getElementById('f_high').value=w.high||'';document.getElementById('f_global_value').value=w.globalValue||'';document.getElementById('f_global_low').value=w.globalLow||'';document.getElementById('f_global_high').value=w.globalHigh||'';document.getElementById('f_global_conf').value=w.globalConfidence||'';document.getElementById('f_global_method').value=w.globalMethod||'';document.getElementById('f_global_sources').value=w.globalSources||'';document.getElementById('f_date').value=w.valuationDate||'';document.getElementById('f_conf').value=w.confidence||'';document.getElementById('f_method').value=w.method||'';document.getElementById('f_sources').value=w.sources||'';
   document.getElementById('f_notes').value=w.notes;document.getElementById('f_ai').value='';
@@ -326,7 +343,7 @@ async function researchEditedWatch(id){
   const btn=document.getElementById('revalueBtn'),oldText=btn?btn.textContent:'';
   scanInProgress=true;if(btn){btn.disabled=true;btn.textContent='⏳ Türkiye ve global piyasa araştırılıyor...'}
   const today=new Date().toISOString().slice(0,10);
-  const identity=[w.brand,w.model,w.ref?'Referans '+w.ref:'',w.year?'Üretim yılı '+w.year:'',w.move?'Mekanizma '+w.move:'',w.cs?'Kasa/bezel malzemesi ve ölçüleri '+w.cs:'',w.strap?'Kordon '+w.strap:''].filter(Boolean).join('; ');
+  const identity=[w.brand,w.model,w.ref?'Referans '+w.ref:'',w.year?'Üretim yılı '+w.year:'',w.move?'Mekanizma '+w.move:'',w.cs?'Kasa/bezel malzemesi ve ölçüleri '+w.cs:'',w.strap?'Kordon '+w.strap:'',w.movementParts?'Mekanizma/iç aksam orijinalliği '+w.movementParts:'',w.dial?'Kadran '+w.dial:'',w.hands?'Akrep-yelkovan '+w.hands:'',w.crown?'Tepe '+w.crown:'',w.crystal?'Cam/mika '+w.crystal:'',w.buckle?'Kordon/toka '+w.buckle:'',w.caseCondition?'Kasa/bezel kondisyonu '+w.caseCondition:''].filter(Boolean).join('; ');
   const searches=[
     {market:'turkiye',query:'Türkiye satılık satılmış vintage kol saati '+identity+' TL Sahibinden mezat müzayede',country:'turkey'},
     {market:'global',query:'vintage wristwatch '+identity+' sold completed auction price USD eBay EveryWatch Chrono24',country:null}
@@ -346,7 +363,7 @@ async function researchEditedWatch(id){
     }
     const allUrls=[...new Set([...marketUrls.turkiye,...marketUrls.global])];
     if(!allUrls.length)throw new Error('Tavily hiçbir kaynak URL döndürmedi; fiyatlar değiştirilmedi.');
-    const prompt='Bugün '+today+'. Aşağıdaki güncellenmiş saat bilgileri ve Tavily arama sonuçlarına dayanarak iki pazarı ayrı değerlendir. SAAT BİLGİLERİ: '+identity+'.\nÇOK ÖNEMLİ VARYANT KURALI: Kasa/bezel açıklamasındaki malzemeyi birebir dikkate al. 18K/18 ayar som altın bezel ile altın kaplama, gold plated, gold-tone, gold filled, rolled gold veya PVD kaplama aynı değildir. Som altın olduğu belirtilen saati kaplama emsalleriyle fiyatlandırma; kaplama olanları som altın emsali diye sunma. Malzeme doğrulanamıyorsa bunu açıkça belirt, fiyatı temkinli tut veya 0 bırak. Kasa ve bezel farklı malzemeyse ayrıştır. Yalnızca aynı referans ve malzeme varyantı, ardından yakın teknik eşdeğerleri kullan.\nTürkiye fiyatı yalnızca Türkiye kaynaklarından TL olarak; global fiyatı yalnızca uluslararası kaynaklardan USD olarak hesapla. Kur dönüşümüyle bir pazardan diğerini türetme. Satılmış işlem ve aktif ilanı ayır; aktif ilanı gerçekleşmiş satış diye gösterme. Son 90 gün öncelikli; tarih yoksa açıkça belirt. Emsal, fiyat, tarih veya URL uydurma. Her pazarda kaynak yoksa ilgili fiyatları 0 yap.\nTavily URL listesi: '+JSON.stringify(allUrls)+'\nAraştırma sonuçları:\n'+research.join('\n\n')+'\nYalnızca geçerli JSON döndür; şema: {"turkiye_piyasa_degeri_tl":0,"turkiye_piyasa_alt_tl":0,"turkiye_piyasa_ust_tl":0,"turkiye_guven":"","turkiye_emsal_ozeti":"","turkiye_kaynaklar":[],"global_piyasa_degeri_usd":0,"global_piyasa_alt_usd":0,"global_piyasa_ust_usd":0,"global_guven":"","global_emsal_ozeti":"","global_kaynaklar":[],"degerleme_tarihi":"'+today+'","arasturma":""}. Kaynakları yalnızca URL listesinden seç ve doğru pazara ata.';
+    const prompt='Bugün '+today+'. Aşağıdaki güncellenmiş saat bilgileri ve Tavily arama sonuçlarına dayanarak iki pazarı ayrı değerlendir. SAAT BİLGİLERİ: '+identity+'.\nPARÇA ORİJİNALLİĞİ VE KONDİSYON DEĞERLEMESİ: Mekanizma/iç aksam, kadran, akrep-yelkovan, tepe, cam/mika, kordon/toka ve kasa/bezel bilgilerini ayrı ayrı dikkate al. Orijinal parça bütünlüğü ve doğru dönem parçaları değeri olumlu etkileyebilir; muadil parçalar, yeniden boyanmış kadran, aşırı parlatılmış kasa, kaplama kaybı ve kondisyon kusurları değeri düşürebilir. Etkiyi modele ve koleksiyoncu talebine göre değerlendir; her değişen parça aynı oranda değer düşürmez. Kullanıcı tarafından belirtilmeyen veya fotoğraftan doğrulanamayan parçaları orijinal kabul etme; bilinmiyor diye işaretle ve emsal kıyasını buna göre temkinli yap. Satış emsallerinde parça orijinalliği ve kondisyon farklarını özellikle ayır.\nÇOK ÖNEMLİ VARYANT KURALI: Kasa/bezel açıklamasındaki malzemeyi birebir dikkate al. 18K/18 ayar som altın bezel ile altın kaplama, gold plated, gold-tone, gold filled, rolled gold veya PVD kaplama aynı değildir. Som altın olduğu belirtilen saati kaplama emsalleriyle fiyatlandırma; kaplama olanları som altın emsali diye sunma. Malzeme doğrulanamıyorsa bunu açıkça belirt, fiyatı temkinli tut veya 0 bırak. Kasa ve bezel farklı malzemeyse ayrıştır. Yalnızca aynı referans ve malzeme varyantı, ardından yakın teknik eşdeğerleri kullan.\nTürkiye fiyatı yalnızca Türkiye kaynaklarından TL olarak; global fiyatı yalnızca uluslararası kaynaklardan USD olarak hesapla. Kur dönüşümüyle bir pazardan diğerini türetme. Satılmış işlem ve aktif ilanı ayır; aktif ilanı gerçekleşmiş satış diye gösterme. Son 90 gün öncelikli; tarih yoksa açıkça belirt. Emsal, fiyat, tarih veya URL uydurma. Her pazarda kaynak yoksa ilgili fiyatları 0 yap.\nTavily URL listesi: '+JSON.stringify(allUrls)+'\nAraştırma sonuçları:\n'+research.join('\n\n')+'\nYalnızca geçerli JSON döndür; şema: {"turkiye_piyasa_degeri_tl":0,"turkiye_piyasa_alt_tl":0,"turkiye_piyasa_ust_tl":0,"turkiye_guven":"","turkiye_emsal_ozeti":"","turkiye_kaynaklar":[],"global_piyasa_degeri_usd":0,"global_piyasa_alt_usd":0,"global_piyasa_ust_usd":0,"global_guven":"","global_emsal_ozeti":"","global_kaynaklar":[],"degerleme_tarihi":"'+today+'","arasturma":""}. Kaynakları yalnızca URL listesinden seç ve doğru pazara ata.';
     const model=MODELS.gemini[0];
     const fr=await scanFetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent?key='+encodeURIComponent(geminiKey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:0,maxOutputTokens:3000}})});
     const fj=await fr.json().catch(()=>({}));
