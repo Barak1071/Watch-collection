@@ -349,7 +349,7 @@ async function saveKey(){
 
 let scanInProgress=false;
 function clearScanFields(){
-  ['f_brand','f_model','f_year','f_move','f_case','f_strap','f_ref','f_value','f_low','f_high','f_date','f_conf','f_method','f_sources','f_ai'].forEach(id=>{
+  ['f_brand','f_model','f_year','f_move','f_case','f_strap','f_ref','f_value','f_low','f_high','f_global_value','f_global_low','f_global_high','f_global_conf','f_global_method','f_global_sources','f_date','f_conf','f_method','f_sources','f_ai'].forEach(id=>{
     const el=document.getElementById(id); if(el)el.value='';
   });
 }
