@@ -168,7 +168,30 @@ let editId=null, photoData=null;
 
 function fmt(n){return n?Number(n).toLocaleString('tr-TR')+' ₺':'—'}
 function fmtUsd(n){return n?String.fromCharCode(36)+Number(n).toLocaleString('en-US',{maximumFractionDigits:0}):'—'}
-function save(){localStorage.setItem(DB,JSON.stringify(watches))}
+function save(){
+  const compact=watches.map(w=>{
+    const copy={...w};
+    const gallery=Array.isArray(copy.photos)?copy.photos:[];
+    copy.photos=gallery.filter((p,i)=>p&&p!==copy.photo&&gallery.indexOf(p)===i);
+    return copy;
+  });
+  try{
+    localStorage.setItem(DB,JSON.stringify(compact));
+    watches=compact;
+    return true;
+  }catch(err){
+    const minimal=compact.map(w=>({...w,photos:[]}));
+    try{
+      localStorage.setItem(DB,JSON.stringify(minimal));
+      watches=minimal;
+      alert('Telefon depolama alanı sınırına ulaşıldı. Kayıtlar ve ana fotoğraflar korundu; ek galeri fotoğrafları alan açmak için kaldırıldı.');
+      return true;
+    }catch(second){
+      alert('Kayıt yapılamadı: tarayıcı depolama alanı dolu. Saat verilerin silinmedi. Eski saatlerin ek fotoğraflarını azaltıp tekrar dene.');
+      return false;
+    }
+  }
+}
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 
 function render(){
@@ -190,7 +213,7 @@ function render(){
 }
 
 function handlePhoto(e, mode){
-  const files=[...e.target.files].slice(0,8);
+  const files=[...e.target.files].slice(0,4);
   e.target.value='';
   if(!files.length)return;
   // Önceki saat tarandıysa kameradan gelen ilk yeni fotoğraf yeni saat içindir.
@@ -209,12 +232,12 @@ function handlePhoto(e, mode){
     reader.onload=ev=>{
       const img=new Image();
       img.onload=()=>{
-        // Sıkıştır: en uzun kenar 1200px, JPEG %82.
-        const scale=Math.min(1,1200/Math.max(img.width,img.height));
+        // Depolama alanını korumak için en uzun kenar 900px, JPEG %68.
+        const scale=Math.min(1,900/Math.max(img.width,img.height));
         const canvas=document.createElement('canvas');
         canvas.width=Math.round(img.width*scale); canvas.height=Math.round(img.height*scale);
         canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
-        out[i]=canvas.toDataURL('image/jpeg',0.82);
+        out[i]=canvas.toDataURL('image/jpeg',0.68);
         if(++done===files.length){
           photoData=replacePrevious?out:(photoData||[]).concat(out);
           const box=document.getElementById('photoBox');
@@ -280,7 +303,7 @@ function saveWatch(){
 
 function openDetail(id){
   const w=watches.find(x=>x.id==id);
-  const plist=(w.photos&&w.photos.length?w.photos:[w.photo]).filter(Boolean);
+  const plist=[w.photo,...(Array.isArray(w.photos)?w.photos:[])].filter((p,i,a)=>p&&a.indexOf(p)===i);
   const thumbs=plist.length>1?`<div class="thumbs">${plist.map((p,i)=>`<img class="th${i===0?' on':''}" src="${p}" onclick="swapHero(this)">`).join('')}</div>`:'';
   document.getElementById('detailSheet').innerHTML=`
     <button class="close" onclick="closeM('detailModal')">✕</button>
