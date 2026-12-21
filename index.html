@@ -459,7 +459,7 @@ YALNIZCA şu JSON nesnesini üret, Markdown ekleme:
         if(text){
           usedModel=m;
           const researchText=text;
-          const formatPrompt='Aşağıdaki araştırma çıktısını SADECE verilen JSON şemasına uygun tek bir JSON nesnesine dönüştür. Her alanı mutlaka tamamla. Metinleri kısa tut; emsal özetlerinde en fazla 2 kayıt kullan. Hiçbir bilgi, fiyat veya URL uydurma. Kaynak dizilerine yalnızca aşağıda Google Search tarafından sağlanan URL listesindeki, araştırma metninde gerçekten ilgili emsal olarak kullanılan adresleri koy. Global kaynakları global_kaynaklar alanına, Türkiye kaynaklarını turkiye_kaynaklar alanına yaz; aynı URL’yi iki pazara birden atama. Araştırma metninde kaynak URL’si açıkça belirtilmişse tam URL’yi koru. Eksik metin alanlarını boş, eksik sayısal alanları 0, kaynak dizilerini boş bırak. Türkiye ve global pazarları birbirine karıştırma. Google Search doğrulanmış URL listesi: '+JSON.stringify(groundingSources)+'\\nAraştırma çıktısı:\\n'+researchText.slice(0,18000);
+          const formatPrompt='Aşağıdaki araştırma çıktısını SADECE verilen JSON şemasına uygun tek bir JSON nesnesine dönüştür. Her alanı mutlaka tamamla. Metinleri kısa tut; emsal özetlerinde en fazla 2 kayıt kullan. Hiçbir bilgi, fiyat veya URL uydurma. Kaynak dizilerine yalnızca aşağıda Google Search tarafından sağlanan URL listesindeki, araştırma metninde gerçekten ilgili emsal olarak kullanılan adresleri koy. Global kaynakları global_kaynaklar alanına, Türkiye kaynaklarını turkiye_kaynaklar alanına yaz; aynı URL’yi iki pazara birden atama. Araştırma metninde kaynak URL’si açıkça belirtilmişse tam URL’yi koru. Eksik metin alanlarını boş, eksik sayısal alanları 0, kaynak dizilerini boş bırak. Türkiye ve global pazarları birbirine karıştırma. Google Search doğrulanmış URL listesi: '+JSON.stringify(groundingSources)+'\\nÖNEMLİ: Global emsal özetinde adı geçen uluslararası sitelerin URL’lerini global_kaynaklar alanına mutlaka koy. Türkiye dışındaki bir siteyi sırf alan adı bilinmiyor diye atlama. Türkiye kaynaklarını yalnızca turkiye_kaynaklar alanına koy.\\nAraştırma çıktısı:\\n'+researchText.slice(0,18000);
           const fr=await scanFetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+encodeURIComponent(key),
             {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:formatPrompt}]}],generationConfig:{responseMimeType:'application/json',responseSchema:watchSchema,temperature:0,maxOutputTokens:4096}})});
           const fj=await fr.json();
@@ -569,12 +569,16 @@ YALNIZCA şu JSON nesnesini üret, Markdown ekleme:
     const isGrounded=u=>{const n=normUrl(u);if(!n)return false;return groundedUrls.some(g=>{if(g===n)return true;try{return new URL(g).hostname===new URL(n).hostname}catch(_){return false}})};
     let verifiedGlobal=(Array.isArray(result.global_kaynaklar)?result.global_kaynaklar:[]).filter(isGrounded);
     let verifiedTurkey=(Array.isArray(result.turkiye_kaynaklar)?result.turkiye_kaynaklar:[]).filter(isGrounded);
-    // Biçimlendirme modeli kaynak dizilerini boş bırakırsa Google'ın gerçekten kullandığı grounding URL'lerini alan adına göre ayır.
-    const globalHosts=['ebay.','chrono24.','everywatch.','watchcharts.','watchpatrol.','sothebys.','christies.','bonhams.','catawiki.','hodinkee.','watchuseek.'];
-    const turkeyHosts=['sahibinden.','letgo.','dolap.','mezat.','antikacim.','gittigidiyor.'];
+    // Kaynakları yalnızca Google grounding URL havuzundan kabul et; farklı uluslararası emsal sitelerini dışlama.
+    const globalHosts=['ebay.','chrono24.','everywatch.','watchcharts.','watchpatrol.','sothebys.','christies.','bonhams.','catawiki.','hodinkee.','watchuseek.','phillips.','liveauctioneers.','invaluable.','worthpoint.','bukowskis.','watchfinder.','watchbox.','analogshift.','lorologies.','watchcollecting.','loupeThis.','1stdibs.'];
+    const turkeyHosts=['sahibinden.','letgo.','dolap.','mezat.','antikacim.','gittigidiyor.','modacruz.','gardrops.'];
     const hostOf=u=>{try{return new URL(u).hostname.toLowerCase().replace(/^www\./,'')}catch(_){return ''}};
-    if(!verifiedGlobal.length)verifiedGlobal=grounding.filter(u=>globalHosts.some(h=>hostOf(u).includes(h)));
-    if(!verifiedTurkey.length)verifiedTurkey=grounding.filter(u=>turkeyHosts.some(h=>hostOf(u).includes(h))||hostOf(u).endsWith('.com.tr'));
+    const isTurkeyHost=h=>turkeyHosts.some(x=>h.includes(x))||h.endsWith('.com.tr')||h.endsWith('.tr');
+    const researchLower=String(researchText||'').toLowerCase();
+    const globalText=researchLower+' '+String(result.global_emsal_ozeti||'').toLowerCase()+' '+JSON.stringify(result.global_kaynaklar||[]).toLowerCase();
+    const mentionedGlobalHosts=grounding.filter(u=>{const h=hostOf(u);return h&&globalText.includes(h)});
+    if(!verifiedGlobal.length)verifiedGlobal=grounding.filter(u=>{const h=hostOf(u);return h&&!isTurkeyHost(h)&&(globalHosts.some(x=>h.includes(x))||mentionedGlobalHosts.includes(u))});
+    if(!verifiedTurkey.length)verifiedTurkey=grounding.filter(u=>{const h=hostOf(u);return h&&(isTurkeyHost(h))});
     result.global_kaynaklar=verifiedGlobal;
     result.turkiye_kaynaklar=verifiedTurkey;
     result.kaynaklar=[...new Set([...verifiedGlobal,...verifiedTurkey])];
