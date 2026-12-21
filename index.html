@@ -154,12 +154,34 @@
     <label>AI BİLGİ KARTI (Hermes'ten gelen JSON)</label>
     <textarea id="f_ai" placeholder='Hermes "bu saati araştır" dediğinde ürettiği JSON kartını buraya yapıştır — yıl, model, teknik özellikler ve piyasa değeri otomatik dolar'></textarea>
     <div class="hint">Fotoğrafı sohbete atıp "araştır" demen yeterli; kartı buraya yapıştırınca alanlar otomatik dolar.</div>
-    <button type="button" class="btn" id="saveWatchBtn">Kaydet</button>
-    <button type="button" class="btn gray" id="editRevalueBtn" style="display:none">🔎 Bilgileri Kaydet ve Yeniden Piyasa Araştır</button>
+    <button type="button" class="btn" id="saveWatchBtn" onclick="window.__barakaSaveWatch()">Kaydet</button>
+    <button type="button" class="btn gray" id="editRevalueBtn" style="display:none" onclick="window.__barakaSaveAndResearch()">🔎 Bilgileri Kaydet ve Yeniden Piyasa Araştır</button>
   </div>
 </div>
 
 <script>
+// Butonlar için erken kurulan, olay dinleyicilerinden bağımsız güvenli giriş noktaları.
+window.__barakaSaveWatch=function(){
+  try{
+    if(typeof saveWatch!=='function')throw new Error('Kaydetme kodu henüz yüklenmedi.');
+    saveWatch();
+  }catch(err){alert('Kaydetme hatası: '+(err&&err.message?err.message:String(err)));console.error(err);}
+};
+window.__barakaSaveAndResearch=function(){
+  try{
+    if(typeof saveEditsAndResearch!=='function')throw new Error('Yeniden araştırma kodu henüz yüklenmedi.');
+    saveEditsAndResearch();
+  }catch(err){alert('İşlem başlatılamadı: '+(err&&err.message?err.message:String(err)));console.error(err);}
+};
+window.addEventListener('error',function(event){
+  const msg='Uygulama JavaScript hatası: '+(event.message||'Bilinmeyen hata')+
+    (event.filename?' ('+event.filename.split('/').pop()+':'+event.lineno+')':'');
+  let panel=document.getElementById('barakaRuntimeError');
+  if(!panel){panel=document.createElement('div');panel.id='barakaRuntimeError';
+    panel.style.cssText='position:fixed;z-index:99999;left:8px;right:8px;bottom:8px;padding:12px;background:#7f1d1d;color:white;border-radius:8px;font:14px sans-serif;white-space:pre-wrap';
+    document.body.appendChild(panel);}
+  panel.textContent=msg;
+});
 const DB='baraka_saatler_v1';
 // Site anahtarı (kodlanmış):
 let SITE_KEY='';
@@ -807,18 +829,6 @@ function importJSON(inp){const f=inp.files[0];if(!f)return;const r=new FileReade
     watches=j;save();render();alert(j.length+' saat geri yüklendi');}catch(_){alert('Geçersiz yedek dosyası')}};
   r.readAsText(f);}
 
-// Kaydetme butonlarını inline onclick yerine doğrudan olay dinleyicileriyle bağla.
-const saveWatchButton=document.getElementById('saveWatchBtn');
-if(saveWatchButton) saveWatchButton.addEventListener('click',()=>{
-  try{saveWatch()}catch(err){console.error('Saat kaydetme hatası:',err);alert('Kaydetme sırasında hata oluştu: '+(err&&err.message?err.message:String(err)));}
-});
-const editRevalueButton=document.getElementById('editRevalueBtn');
-if(editRevalueButton) editRevalueButton.addEventListener('click',()=>{
-  try{saveEditsAndResearch()}catch(err){console.error('Yeniden araştırma başlatma hatası:',err);alert('İşlem başlatılamadı: '+(err&&err.message?err.message:String(err)));}
-});
-window.addEventListener('error',event=>{
-  console.error('Uygulama JavaScript hatası:',event.error||event.message);
-});
 render();
 </script>
 </body>
