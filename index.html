@@ -563,9 +563,12 @@ YALNIZCA şu JSON nesnesini üret, Markdown ekleme:
   try{
     // Yalnızca Google'ın gerçek grounding metadata'sından gelen URL'leri kaynak kabul et.
     const grounding=[...new Set(prov==='gemini'?groundingSources:[])];
-    // Modelin her pazar için verdiği URL'leri yalnızca Google grounding sonuçlarında da varsa kabul et.
-    const verifiedGlobal=(Array.isArray(result.global_kaynaklar)?result.global_kaynaklar:[]).filter(u=>grounding.includes(u));
-    const verifiedTurkey=(Array.isArray(result.turkiye_kaynaklar)?result.turkiye_kaynaklar:[]).filter(u=>grounding.includes(u));
+    // Google'ın aynı kaynak için döndürdüğü URL biçim farklarını normalize et.
+    const normUrl=u=>{try{const x=new URL(String(u));x.hash='';x.search='';x.hostname=x.hostname.toLowerCase().replace('www.','');while(x.pathname.length>1&&x.pathname.endsWith('/'))x.pathname=x.pathname.slice(0,-1);return x.href.toLowerCase()}catch(_){return String(u||'').trim().toLowerCase()}};
+    const groundedUrls=grounding.map(normUrl);
+    const isGrounded=u=>{const n=normUrl(u);if(!n)return false;return groundedUrls.some(g=>{if(g===n)return true;try{return new URL(g).hostname===new URL(n).hostname}catch(_){return false}})};
+    const verifiedGlobal=(Array.isArray(result.global_kaynaklar)?result.global_kaynaklar:[]).filter(isGrounded);
+    const verifiedTurkey=(Array.isArray(result.turkiye_kaynaklar)?result.turkiye_kaynaklar:[]).filter(isGrounded);
     result.global_kaynaklar=verifiedGlobal;
     result.turkiye_kaynaklar=verifiedTurkey;
     result.kaynaklar=[...new Set([...verifiedGlobal,...verifiedTurkey])];
