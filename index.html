@@ -391,7 +391,7 @@ async function scanWatch(){
   const today=new Date().toISOString().slice(0,10);
   const prov=providerOf(key);
   const marketInstruction=prov==='gemini'
-    ? 'Google Search aracını MUTLAKA çağır. Önce model/referans için global satılmış saat sonuçlarını, sonra Türkiye yerel ilan ve mezat sonuçlarını ayrı sorgularla ara. Google Search grounding kaynakları olmadan emsal veya fiyat bildirme. Kaynak sayfalarını gerçekten açıp tarihleri doğrula.'
+    ? 'Bu ilk aşamada yalnızca fotoğraftaki saati tanımla. Web araması yapma, piyasa fiyatı veya emsal uydurma; Türkiye ve global piyasa araştırması hemen sonraki ayrı Google Search aşamasında yapılacak. Referans ve üretim yılı belirsizse boş bırak.'
     : 'Bu sağlayıcıda web araması kullanılamıyor. Gerçek ilan/satış araştırması yapmış gibi davranma; kaynak URL, satış tarihi, kur veya fiyat uydurma. Sadece fotoğraf ve teknik özelliklere dayalı düşük güvenli tahmin üret.';
   const prompt=prov==='groq'
     ? `Sen vintage saat tanımlama uzmanısın. Görseldeki marka/modeli yalnızca kanıta göre yaz; belirsiz referans/yıl uydurma. Canlı web araması yapamıyorsun; fiyatları 0 bırak ve hiçbir emsal/satış bulduğunu iddia etme. Bugün: ${today}. Yalnızca geçerli kısa JSON üret:
