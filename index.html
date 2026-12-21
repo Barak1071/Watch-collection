@@ -146,6 +146,7 @@
     <textarea id="f_ai" placeholder='Hermes "bu saati araştır" dediğinde ürettiği JSON kartını buraya yapıştır — yıl, model, teknik özellikler ve piyasa değeri otomatik dolar'></textarea>
     <div class="hint">Fotoğrafı sohbete atıp "araştır" demen yeterli; kartı buraya yapıştırınca alanlar otomatik dolar.</div>
     <button class="btn" onclick="saveWatch()">Kaydet</button>
+    <button class="btn gray" id="editRevalueBtn" style="display:none" onclick="saveEditsAndResearch()">🔎 Bilgileri Kaydet ve Yeniden Piyasa Araştır</button>
   </div>
 </div>
 
@@ -221,7 +222,7 @@ function handlePhoto(e, mode){
 document.getElementById('photo').onchange=e=>handlePhoto(e,'ekle');
 document.getElementById('photo2').onchange=e=>handlePhoto(e,'yeni');
 
-function openAdd(){editId=null;photoData=null;photoSetScanned=false;
+function openAdd(){editId=null;photoData=null;photoSetScanned=false;document.getElementById('editRevalueBtn').style.display='none';
   document.getElementById('photo').value='';document.getElementById('photo2').value='';
   document.getElementById('addTitle').textContent='Saat Ekle';
   ['f_brand','f_model','f_year','f_move','f_case','f_strap','f_paid','f_ref','f_value','f_low','f_high','f_global_value','f_global_low','f_global_high','f_global_conf','f_global_method','f_global_sources','f_date','f_conf','f_method','f_sources','f_notes','f_ai'].forEach(i=>document.getElementById(i).value='');
@@ -303,7 +304,7 @@ function openDetail(id){
   document.getElementById('detailModal').classList.add('on');
 }
 
-function editWatch(id){const w=watches.find(x=>x.id==id);editId=id;photoData=null;
+function editWatch(id){const w=watches.find(x=>x.id==id);editId=id;photoData=null;document.getElementById('editRevalueBtn').style.display='block';
   document.getElementById('addTitle').textContent='Düzenle';
   document.getElementById('f_brand').value=w.brand;document.getElementById('f_model').value=w.model;
   document.getElementById('f_year').value=w.year;document.getElementById('f_move').value=w.move;
@@ -362,6 +363,13 @@ async function researchEditedWatch(id){
     alert('Yeniden araştırma tamamlandı. Türkiye: '+(trSrc.length?'kaynak doğrulandı':'doğrulanmış kaynak yok')+'; Global: '+(glSrc.length?'kaynak doğrulandı':'doğrulanmış kaynak yok')+'. Kaynağı doğrulanmayan pazarın fiyatı 0 bırakıldı.');
   }catch(e){alert('Yeniden piyasa araştırması tamamlanamadı: '+e.message+'\nMevcut kayıtlı değerler korunmuştur.')}
   finally{scanInProgress=false;const b=document.getElementById('revalueBtn');if(b){b.disabled=false;b.textContent=oldText}}
+}
+
+function saveEditsAndResearch(){
+  const id=editId;
+  if(!id)return;
+  saveWatch();
+  researchEditedWatch(id);
 }
 
 function delWatch(id){if(!confirm('Bu saati silmek istediğine emin misin?'))return;
