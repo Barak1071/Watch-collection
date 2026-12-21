@@ -540,10 +540,24 @@ YALNIZCA şu JSON nesnesini üret, Markdown ekleme:
         return;
       }
     }else{
-      document.getElementById('f_ai').value=text;
-      const preview=String(text||'').slice(0,320).replaceAll('\\n',' ').replaceAll('\\r',' ');
-      alert('AI yanıtı JSON olarak çözümlenemedi: '+firstError.message+'\\nYanıt başlangıcı: '+preview);
-      return;
+      // Gemini dışındaki OpenAI-uyumlu sağlayıcılarda da bozuk JSON'u aynı modelle onar.
+      try{
+        const api=prov==='groq'?'https://api.groq.com/openai/v1/chat/completions':prov==='hf'?'https://router.huggingface.co/v1/chat/completions':'https://api.mistral.ai/v1/chat/completions';
+        const repairPrompt='Aşağıdaki bozuk veya yarım kalmış JSON metnini geçerli JSON nesnesine dönüştür. SADECE şu anahtarları kullan: marka, model, referans_no, uretim_yili, mekanizma, kasa, kordon, turkiye_piyasa_degeri_tl, turkiye_piyasa_alt_tl, turkiye_piyasa_ust_tl, turkiye_guven, turkiye_emsal_ozeti, turkiye_kaynaklar, global_piyasa_degeri_usd, global_piyasa_alt_usd, global_piyasa_ust_usd, global_guven, global_emsal_ozeti, global_kaynaklar, degerleme_tarihi, arasturma. Bütün anahtarları eksiksiz yaz. Bilinmeyen metin alanlarını boş metin, sayıları 0, kaynakları boş dizi yap. Var olan fiyat ve URL değerlerini değiştirme veya uydurma. Yalnızca JSON döndür. Bozuk metin:\n'+String(text||'').slice(0,10000);
+        const repairBody={model:MODELS[prov][0],messages:[{role:'user',content:repairPrompt}],temperature:0,max_tokens:1800,response_format:{type:'json_object'}};
+        const rr=await scanFetch(api,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},body:JSON.stringify(repairBody)});
+        const rj=await rr.json();
+        if(!rr.ok)throw new Error((rj.error&&rj.error.message)||rj.message||('JSON onarım HTTP '+rr.status));
+        const repaired=rj.choices&&rj.choices[0]&&rj.choices[0].message&&rj.choices[0].message.content;
+        if(!repaired)throw new Error('Onarım yanıtı boş.');
+        text=repaired;
+        result=extractWatchJSON(text);
+      }catch(repairError){
+        document.getElementById('f_ai').value=text;
+        const preview=String(text||'').slice(0,320).replaceAll('\\n',' ').replaceAll('\\r',' ');
+        alert('AI yanıtı JSON olarak çözümlenemedi. İlk hata: '+firstError.message+' | Onarım: '+repairError.message+'\\nYanıt başlangıcı: '+preview);
+        return;
+      }
     }
   }
   try{
