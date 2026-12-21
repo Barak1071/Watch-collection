@@ -82,16 +82,18 @@
     <button class="close" onclick="closeM('setModal')">✕</button>
     <h2>AI Tarama Ayarları</h2>
     <p style="font-size:13px;color:#8f8d86;line-height:1.7;margin-top:8px">
-      Fotoğrafları yapay zekâ ile tanımak için <b>ücretsiz</b> bir API anahtarı gerekiyor (tek seferlik, ~2 dakika).
+      Saat fotoğrafını tanımlamak ve güncel piyasa emsallerini kaynaklarıyla araştırmak için API anahtarı gerekiyor.
       <br><br>
-      🟢 <b>Kart istemeyen iki seçenek:</b><br>
-      • <b>Groq:</b> console.groq.com → API Keys → Create API Key<br>
-      • <b>Mistral:</b> console.mistral.ai → API Keys → Create new key<br>
+      <b>Önerilen sağlayıcı: Google Gemini</b><br>
+      Gemini, saat tanımlama yanında Google Search ile canlı web araştırması da yapabilir. Böylece Türkiye (TL) ve global (USD) değerleri ayrı kaynaklarla doğrulanabilir.
+      <br><br>
+      <b>Groq:</b> console.groq.com → API Keys. Fotoğraf tanımlamada kullanılabilir; ancak bu uygulamadaki bağlantısı canlı Google Search sağlamaz. Groq seçilirse doğrulanmış piyasa değerleri boş kalır.
+      <br><br>
       Google Gemini, Groq veya Mistral anahtarını aşağıya yapıştır → Kaydet. Anahtar türü otomatik algılanır ve kaydetmeden önce bağlantı test edilir.
       <br><br>
-      🔒 Anahtar bu tarayıcının yerel hafızasında saklanır; saat fotoğrafları ve analiz isteği seçtiğin AI sağlayıcısına gönderilir. Anahtarını kimseyle paylaşma.
+      🔒 Anahtar yalnızca bu tarayıcının yerel hafızasında saklanır; GitHub koduna yazılmaz. Saat fotoğrafları ve analiz isteği seçtiğin AI sağlayıcısına gönderilir. Anahtarını kimseyle paylaşma.
     </p>
-    <label id="keyLabel">API ANAHTARI</label><input id="f_key" placeholder="AIza..., gsk_... veya başka sağlayıcı anahtarı">
+    <label id="keyLabel">API ANAHTARI</label><input id="f_key" placeholder="Gemini: AIza... / Groq: gsk_...">
     <button class="btn" onclick="saveKey()">Kaydet</button>
   </div>
 </div>
