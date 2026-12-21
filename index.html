@@ -336,8 +336,15 @@ async function scanWatch(){
         photoData.slice(0,3).forEach(d=>parts.push({inlineData:{mimeType:'image/jpeg',data:d.split(',')[1]}}));
         r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+encodeURIComponent(key),
           {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:parts}],tools:[{google_search:{}}]})});
-        const j=await r.json();
-        if(!r.ok){lastErr=(j.error&&j.error.message)||('HTTP '+r.status);continue}
+        let j=await r.json();
+        if(!r.ok){
+          lastErr=(j.error&&j.error.message)||('HTTP '+r.status);
+          // Web araması bu hesapta/modelde kapalıysa görsel analiz + teknik değerleme ile devam et.
+          r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+encodeURIComponent(key),
+            {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:parts}]})});
+          j=await r.json();
+          if(!r.ok){lastErr=(j.error&&j.error.message)||('HTTP '+r.status);continue}
+        }
         text=j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts&&j.candidates[0].content.parts.map(x=>x.text||'').join('\n');
       }else{
         const api=prov==='groq'?'https://api.groq.com/openai/v1/chat/completions':prov==='hf'?'https://router.huggingface.co/v1/chat/completions':'https://api.mistral.ai/v1/chat/completions';
