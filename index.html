@@ -415,7 +415,7 @@ EMSAL KURALLARI:
 YALNIZCA şu JSON nesnesini üret, Markdown ekleme:
 {"marka":"","model":"","referans_no":"","uretim_yili":"","mekanizma":"","kasa":"","kordon":"","turkiye_piyasa_degeri_tl":0,"turkiye_piyasa_alt_tl":0,"turkiye_piyasa_ust_tl":0,"turkiye_guven":"","turkiye_emsal_ozeti":"En fazla 3 kısa emsal; fiyat, tarih, satış/ilan türü, platform, kondisyon","turkiye_kaynaklar":["URL"],"global_piyasa_degeri_usd":0,"global_piyasa_alt_usd":0,"global_piyasa_ust_usd":0,"global_guven":"","global_emsal_ozeti":"En fazla 3 kısa emsal; fiyat, tarih, satış/ilan türü, platform, kondisyon","global_kaynaklar":["URL"],"degerleme_tarihi":"${today}","arasturma":"Kimlik, kondisyon, orijinallik ve değerleme notu"}
 Çıktı kısa ve geçerli JSON olsun. Fiyatları alt-üst aralığın ortasına yakın belirle. Bilinmeyen fiyatları 0, bilinmeyen metinleri boş bırak. Kaynak URL uydurma.`;
-  let text=null,researchText='',lastErr=null,groundingSources=[],rateLimited=false,usedModel=null,formatFinishReason='';
+  let text=null,researchText='',lastErr=null,groundingSources=[],rateLimited=false,usedModel=null,formatFinishReason='',groundingDebug=[];
   for(const m of MODELS[prov]){
     try{
       let r;
@@ -444,7 +444,9 @@ YALNIZCA şu JSON nesnesini üret, Markdown ekleme:
           // Arama isteği başarısızsa aramasız çağrıya düşme: bu, kaynak varmış izlenimi yaratır.
           continue;
         }
-        const gm=j.candidates&&j.candidates[0]&&j.candidates[0].groundingMetadata;
+        const firstCandidate=j.candidates&&j.candidates[0];
+        const gm=firstCandidate&&firstCandidate.groundingMetadata;
+        groundingDebug.push('Görselli istek: HTTP '+r.status+'; model='+m+'; finishReason='+(firstCandidate&&firstCandidate.finishReason||'yok')+'; metadata='+(gm?Object.keys(gm).join(','):'yok')+'; arama sorguları='+JSON.stringify(gm&&gm.webSearchQueries||[])+'; aday sayısı='+(j.candidates||[]).length);
         groundingSources=(gm&&gm.groundingChunks||[]).map(x=>x.web&&x.web.uri).filter(Boolean);
         text=j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts&&j.candidates[0].content.parts.map(x=>x.text||'').join('\n');
         // Arama ve JSON şeması bazı Gemini modellerinde aynı istekte desteklenmiyor.
@@ -463,12 +465,14 @@ YALNIZCA şu JSON nesnesini üret, Markdown ekleme:
               if(sr.ok){
                 const sc=sj.candidates&&sj.candidates[0];
                 const sm=sc&&sc.groundingMetadata;
+                groundingDebug.push('Metin araması: HTTP '+sr.status+'; model='+m+'; finishReason='+(sc&&sc.finishReason||'yok')+'; metadata='+(sm?Object.keys(sm).join(','):'yok')+'; arama sorguları='+JSON.stringify(sm&&sm.webSearchQueries||[])+'; aday sayısı='+(sj.candidates||[]).length);
                 const extra=(sm&&sm.groundingChunks||[]).map(x=>x.web&&x.web.uri).filter(Boolean);
                 groundingSources=[...new Set([...groundingSources,...extra])];
                 const st=sc&&sc.content&&sc.content.parts&&sc.content.parts.map(x=>x.text||'').join('\\n');
                 if(st)researchText+='\\n\\nGOOGLE SEARCH İLE AYRI METİN ARAŞTIRMASI:\\n'+st;
               }else{
                 lastErr=(sj.error&&sj.error.message)||('Google Search ikinci aşama HTTP '+sr.status);
+                groundingDebug.push('Metin araması hatası: HTTP '+sr.status+'; '+lastErr);
               }
             }catch(se){lastErr=se.message||String(se)}
           }
@@ -622,7 +626,7 @@ YALNIZCA şu JSON nesnesini üret, Markdown ekleme:
     document.getElementById('f_ai').value=JSON.stringify(result);
     applyAI();
     if(prov==='gemini'&&!groundingSources.length){
-      alert('Saatin görsel tanımlaması tamamlandı; ancak Google Search bu istekte hiçbir doğrulanmış kaynak URL’si döndürmedi. Bu nedenle Türkiye ve global fiyat alanları bilerek boş bırakıldı. Bu bir saat/emsal eksikliği değil, Google Search bağlantısı veya arama aracının çalışmaması sorunudur. API anahtarının Gemini API ve Google Search grounding erişimini desteklediğini kontrol et.');
+      alert('Saat tanımlandı ancak Google Search kaynak URL’si döndürmedi; fiyatlar güvenlik için boş bırakıldı.\\n\\nTANILAMA:\\n'+(groundingDebug.join('\\n')||'Google Search yanıt ayrıntısı alınamadı.')+'\\nSon API hatası: '+(lastErr||'yok')+'\\nAraştırma yanıtı: '+String(researchText||'').slice(0,500).replace(/\\s+/g,' '));
     }else{
       alert('✓ Bilgiler otomatik dolduruldu. Kontrol edip düzeltmek istersen alanları değiştirebilirsin.');
     }
