@@ -436,10 +436,16 @@ piyasa_degeri alt ve üst aralığın ortasına yakın olsun. Kaynak yoksa boş 
     const result=JSON.parse(text);
     // Yalnızca Google'ın gerçek grounding metadata'sından gelen URL'leri kaynak kabul et.
     result.kaynaklar=prov==='gemini'?[...new Set(groundingSources)]:[];
-    if(!groundingSources.length){
-      result.guven='Düşük — doğrulanmış web emsali bulunamadı; teknik tahmin';
-      result.fiyat_yontemi='Canlı web kaynağı doğrulanamadı; satılmış ilan fiyatı olarak sunulamaz. Teknik özelliklerden temkinli tahmin.';
-      result.emsal_ozeti='Doğrulanmış ve tarihli emsal yok; eski/tarihsiz fiyatlar değerlemeye katılmadı.';
+    if(prov!=='gemini'||!groundingSources.length){
+      // Canlı ve doğrulanmış web emsali olmayan sağlayıcıların ürettiği fiyatlar güvenilir değildir.
+      // Rastgele TL değeri göstermek yerine fiyat alanlarını boş/0 bırak.
+      result.piyasa_degeri=0;
+      result.piyasa_alt=0;
+      result.piyasa_ust=0;
+      result.guven='Değerleme yapılmadı — doğrulanmış güncel satış/ilan emsali yok';
+      result.fiyat_yontemi='Groq/Mistral/HF canlı piyasa araştırması yapmıyor. Fiyat için Google Search destekli Gemini taraması gerekli.';
+      result.emsal_ozeti='Doğrulanmış tarihli emsal yok; yanıltıcı fiyat üretilmedi.';
+      result.arasturma=(result.arasturma||'')+' Piyasa fiyatı doğrulanamadığı için TL değeri bilerek boş bırakıldı.';
     }
     document.getElementById('f_ai').value=JSON.stringify(result);
     applyAI();
