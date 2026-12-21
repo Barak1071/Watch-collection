@@ -567,8 +567,14 @@ YALNIZCA şu JSON nesnesini üret, Markdown ekleme:
     const normUrl=u=>{try{const x=new URL(String(u));x.hash='';x.search='';x.hostname=x.hostname.toLowerCase().replace('www.','');while(x.pathname.length>1&&x.pathname.endsWith('/'))x.pathname=x.pathname.slice(0,-1);return x.href.toLowerCase()}catch(_){return String(u||'').trim().toLowerCase()}};
     const groundedUrls=grounding.map(normUrl);
     const isGrounded=u=>{const n=normUrl(u);if(!n)return false;return groundedUrls.some(g=>{if(g===n)return true;try{return new URL(g).hostname===new URL(n).hostname}catch(_){return false}})};
-    const verifiedGlobal=(Array.isArray(result.global_kaynaklar)?result.global_kaynaklar:[]).filter(isGrounded);
-    const verifiedTurkey=(Array.isArray(result.turkiye_kaynaklar)?result.turkiye_kaynaklar:[]).filter(isGrounded);
+    let verifiedGlobal=(Array.isArray(result.global_kaynaklar)?result.global_kaynaklar:[]).filter(isGrounded);
+    let verifiedTurkey=(Array.isArray(result.turkiye_kaynaklar)?result.turkiye_kaynaklar:[]).filter(isGrounded);
+    // Biçimlendirme modeli kaynak dizilerini boş bırakırsa Google'ın gerçekten kullandığı grounding URL'lerini alan adına göre ayır.
+    const globalHosts=['ebay.','chrono24.','everywatch.','watchcharts.','watchpatrol.','sothebys.','christies.','bonhams.','catawiki.','hodinkee.','watchuseek.'];
+    const turkeyHosts=['sahibinden.','letgo.','dolap.','mezat.','antikacim.','gittigidiyor.'];
+    const hostOf=u=>{try{return new URL(u).hostname.toLowerCase().replace(/^www\\./,'')}catch(_){return ''}};
+    if(!verifiedGlobal.length)verifiedGlobal=grounding.filter(u=>globalHosts.some(h=>hostOf(u).includes(h)));
+    if(!verifiedTurkey.length)verifiedTurkey=grounding.filter(u=>turkeyHosts.some(h=>hostOf(u).includes(h))||hostOf(u).endsWith('.com.tr'));
     result.global_kaynaklar=verifiedGlobal;
     result.turkiye_kaynaklar=verifiedTurkey;
     result.kaynaklar=[...new Set([...verifiedGlobal,...verifiedTurkey])];
