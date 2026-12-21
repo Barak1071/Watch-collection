@@ -331,14 +331,12 @@ function clearScanFields(){
   });
 }
 async function scanFetch(url,options){
-  let response;
-  for(let attempt=0;attempt<3;attempt++){
+  // 429 kota yanıtı yeniden denenmez: aynı kota hatasını çoğaltıp diğer modellere yayma.
+  // Yalnızca geçici sunucu hatalarında tek bir kontrollü tekrar yap.
+  let response=await fetch(url,options);
+  if(response.status>=500){
+    await new Promise(resolve=>setTimeout(resolve,1500));
     response=await fetch(url,options);
-    if(response.status!==429 && response.status<500)return response;
-    if(attempt===2)return response;
-    const retryAfter=Number(response.headers.get('Retry-After'));
-    const wait=Number.isFinite(retryAfter)&&retryAfter>0?Math.min(retryAfter*1000,12000):1200*Math.pow(2,attempt);
-    await new Promise(resolve=>setTimeout(resolve,wait));
   }
   return response;
 }
@@ -370,7 +368,7 @@ PİYASA DEĞERLEMESİNDE TARİH ZORUNLUDUR:
 SADECE şu JSON yapısında Türkçe yanıt ver:
 {"marka":"","model":"","referans_no":"","uretim_yili":"","mekanizma":"","kasa":"","kordon":"","piyasa_degeri":0,"piyasa_alt":0,"piyasa_ust":0,"degerleme_tarihi":"${today}","guven":"Düşük/Orta/Yüksek — gerekçe","fiyat_yontemi":"Satış/aktif ilan/teknik tahmin ayrımı ve güncel kur kullanıldıysa kaynağı","emsal_ozeti":"Her emsal ayrı satır: fiyat + para birimi + satış/ilan tarihi + platform + model/ref + kondisyon + bu emsale verilen ağırlık. Tarihsiz kayıtları dışarıda bırak.","arasturma":"Kimlik tespiti, kondisyon/orijinallik uyarıları ve değerleme gerekçesi.","kaynaklar":["https://..."]}.
 piyasa_degeri alt ve üst aralığın ortasına yakın olsun. Kaynak yoksa boş dizi kullan. Emin değilsen kesin rakam verme; eski fiyatı güncelmiş gibi kullanmaktansa düşük güvenli teknik tahmin yap.`;
-  let text=null,lastErr=null,groundingSources=[];
+  let text=null,lastErr=null,groundingSources=[],rateLimited=false;
   for(const m of MODELS[prov]){
     try{
       let r;
@@ -382,11 +380,16 @@ piyasa_degeri alt ve üst aralığın ortasına yakın olsun. Kaynak yoksa boş 
         let j=await r.json();
         if(!r.ok){
           lastErr=(j.error&&j.error.message)||('HTTP '+r.status);
-          // Web araması bu hesapta/modelde kapalıysa görsel analiz + teknik değerleme ile devam et.
+          if(r.status===429){rateLimited=true;break}
+          // Arama aracı desteklenmiyorsa yalnızca bu durumda aramasız teknik analiz dene.
           r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+encodeURIComponent(key),
             {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:parts}]})});
           j=await r.json();
-          if(!r.ok){lastErr=(j.error&&j.error.message)||('HTTP '+r.status);continue}
+          if(!r.ok){
+            lastErr=(j.error&&j.error.message)||('HTTP '+r.status);
+            if(r.status===429){rateLimited=true;break}
+            continue;
+          }
         }
         const gm=j.candidates&&j.candidates[0]&&j.candidates[0].groundingMetadata;
         groundingSources=(gm&&gm.groundingChunks||[]).map(x=>x.web&&x.web.uri).filter(Boolean);
@@ -399,17 +402,23 @@ piyasa_degeri alt ve üst aralığın ortasına yakın olsun. Kaynak yoksa boş 
           headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
           body:JSON.stringify({model:m,messages:[{role:'user',content:content}]})});
         const j=await r.json();
-        if(!r.ok){lastErr=(j.error&&j.error.message)||(j.detail)||('HTTP '+r.status);continue}
+        if(!r.ok){
+          lastErr=(j.error&&j.error.message)||(j.detail)||('HTTP '+r.status);
+          if(r.status===429){rateLimited=true;break}
+          continue;
+        }
         text=j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content;
       }
       if(text)break;
     }catch(e){lastErr=e.message}
+    if(rateLimited)break;
   }
   scanInProgress=false;
   btn.disabled=false; btn.textContent=old;
   if(!text){
     const yetkisiz=String(lastErr||'').includes('Invalid')||String(lastErr).includes('401')||String(lastErr).toLowerCase().includes('unauthor');
-    alert('Tarama başarısız: '+(lastErr||'yanıt alınamadı')+(yetkisiz?' — Kendi ücretsiz anahtarını girip tekrar dene:':''));
+    const kotaMesaji=rateLimited?'\n\nSağlayıcı kota sınırı (HTTP 429) bildirdi. Aynı isteği tekrar tekrar göndermeyi durdurdum. Bu genellikle ücretsiz dakika/günlük kotasının dolduğu anlamına gelir; sağlayıcı kotasının yenilenmesini bekle.': '';
+    alert('Tarama başarısız: '+(lastErr||'yanıt alınamadı')+kotaMesaji+(yetkisiz?' — API anahtarını kontrol et:':''));
     if(yetkisiz)openSettings();
     return}
   text=text.replace(/```json|```/g,'').trim();
