@@ -84,17 +84,23 @@
     <p style="font-size:13px;color:#8f8d86;line-height:1.7;margin-top:8px">
       Saat fotoğrafını tanımlamak ve güncel piyasa emsallerini kaynaklarıyla araştırmak için API anahtarı gerekiyor.
       <br><br>
-      <b>Önerilen sağlayıcı: Google Gemini</b><br>
-      Gemini, saat tanımlama yanında Google Search ile canlı web araştırması da yapabilir. Böylece Türkiye (TL) ve global (USD) değerleri ayrı kaynaklarla doğrulanabilir.
+      <b>Fotoğraf tanıma: Google Gemini</b><br>
+      Gemini fotoğraftaki saati tanımlar. Güncel piyasa araştırması ayrı Tavily Search servisiyle yapılır.
       <br><br>
-      <b>Groq:</b> console.groq.com → API Keys. Fotoğraf tanımlamada kullanılabilir; ancak bu uygulamadaki bağlantısı canlı Google Search sağlamaz. Groq seçilirse doğrulanmış piyasa değerleri boş kalır.
+      <b>Gemini API anahtarı</b><br>
+      <label id="keyLabel">GOOGLE GEMINI API ANAHTARI</label>
+      <input id="f_key" placeholder="Gemini: AIza... / AQ....">
+      <button class="btn" onclick="saveKey()">Gemini anahtarını kaydet</button>
       <br><br>
-      Google Gemini, Groq veya Mistral anahtarını aşağıya yapıştır → Kaydet. Anahtar türü otomatik algılanır ve kaydetmeden önce bağlantı test edilir.
+      <b>Tavily Search API anahtarı</b><br>
+      <input id="f_tavily" type="password" placeholder="tvly-...">
+      <button class="btn" onclick="saveTavilyKey()">Tavily anahtarını doğrula ve kaydet</button>
       <br><br>
-      🔒 Anahtar yalnızca bu tarayıcının yerel hafızasında saklanır; GitHub koduna yazılmaz. Saat fotoğrafları ve analiz isteği seçtiğin AI sağlayıcısına gönderilir. Anahtarını kimseyle paylaşma.
+      <b>Groq:</b> Fotoğraf tanıma için kullanılabilir; ancak bu uygulamada piyasa araştırması Gemini ile yapılır.
+      <br><br>
+      🔒 Anahtarlar yalnızca bu tarayıcının yerel hafızasında saklanır; GitHub koduna yazılmaz. Anahtarlarını kimseyle paylaşma.
     </p>
-    <label id="keyLabel">API ANAHTARI</label><input id="f_key" placeholder="Gemini: AIza... / Groq: gsk_...">
-    <button class="btn" onclick="saveKey()">Kaydet</button>
+    
   </div>
 </div>
 
@@ -330,6 +336,7 @@ function providerOf(key){
 
 function openSettings(){
   document.getElementById('f_key').value=localStorage.getItem('gemini_key')||'';
+  document.getElementById('f_tavily').value=localStorage.getItem('tavily_key')||'';
   document.getElementById('setModal').classList.add('on');
   updateKeyLabel();
 }
@@ -360,6 +367,21 @@ async function saveKey(){
   }catch(e){
     alert('API anahtarı doğrulanamadı: '+e.message+'\n\nAnahtarın doğru sağlayıcıdan oluşturulduğunu ve API erişiminin açık olduğunu kontrol et.');
   }finally{btn.disabled=false;btn.textContent=old}
+}
+
+async function saveTavilyKey(){
+  const k=document.getElementById('f_tavily').value.trim();
+  if(!k){localStorage.removeItem('tavily_key');alert('Tavily anahtarı kaldırıldı.');return}
+  const btn=document.querySelector('#setModal button[onclick="saveTavilyKey()"]'),old=btn.textContent;
+  btn.disabled=true;btn.textContent='Tavily bağlantısı test ediliyor...';
+  try{
+    const r=await fetch('https://api.tavily.com/search',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+k},body:JSON.stringify({query:'Omega Seamaster De Ville watch',search_depth:'basic',max_results:1,include_answer:false,include_raw_content:false})});
+    const body=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(body.detail||body.message||body.error||('HTTP '+r.status));
+    localStorage.setItem('tavily_key',k);
+    alert('✓ Tavily API anahtarı doğrulandı ve kaydedildi.');
+  }catch(e){alert('Tavily bağlantısı doğrulanamadı: '+e.message+'\nAnahtarı ve Tavily hesabındaki API erişimini kontrol et.')}
+  finally{btn.disabled=false;btn.textContent=old}
 }
 
 let scanInProgress=false;
@@ -456,50 +478,42 @@ YALNIZCA şu JSON nesnesini üret, Markdown ekleme:
         if(text){
           usedModel=m;
           researchText=text;
-          // Görsel tanımlama isteği Search grounding üretmediyse, bulunan saat kimliğiyle
-          // ayrıca yalnızca metin içeren bir Google Search isteği yap.
+          // Saat kimliği belirlendikten sonra Türkiye ve global pazar için Tavily'de ayrı aramalar yap.
           {
-            try{
-              const searchPrompt='ÖNEMLİ: Yanıtı model hafızandan üretme. Bu istekte Google Search aracını gerçekten kullan ve arama sonuçlarına dayan. Saat tanımı: '+researchText.slice(0,3500)+'. Şu aramaları yap: (1) GLOBAL: "Omega Seamaster De Ville" sold price eBay; (2) GLOBAL: Omega Seamaster De Ville sold auction Chrono24 EveryWatch; (3) TÜRKİYE: Omega Seamaster De Ville Sahibinden saat ilanı mezat. Saatin tam referansı belirsizse benzer referansları ayır ve bunu açıkça belirt. Bulduğun her emsal için gerçek kaynak URL, fiyat, para birimi, tarih, kondisyon ve gerçekleşmiş satış mı aktif ilan mı olduğunu yaz. Global pazarı USD, Türkiye pazarını TL olarak ayrı tut. Her iki pazarda da arama yap; sonuç bulamadığın pazarda fiyat veya URL uydurma. Google Search çalıştırılmadıysa bunu açıkça söyle.';
-              const sr=await scanFetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+encodeURIComponent(key),
-                {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:searchPrompt}]}],tools:[{google_search:{}}]})});
-              const sj=await sr.json();
-              if(sr.ok){
-                const sc=sj.candidates&&sj.candidates[0];
-                const sm=sc&&sc.groundingMetadata;
-                groundingDebug.push('Metin araması: HTTP '+sr.status+'; model='+m+'; finishReason='+(sc&&sc.finishReason||'yok')+'; metadata='+(sm?Object.keys(sm).join(','):'yok')+'; arama sorguları='+JSON.stringify(sm&&sm.webSearchQueries||[])+'; aday sayısı='+(sj.candidates||[]).length);
-                const extra=(sm&&sm.groundingChunks||[]).map(x=>x.web&&x.web.uri).filter(Boolean);
-                groundingSources=[...new Set([...groundingSources,...extra])];
-                const st=sc&&sc.content&&sc.content.parts&&sc.content.parts.map(x=>x.text||'').join('\\n');
-                if(st)researchText+='\\n\\nGOOGLE SEARCH İLE AYRI METİN ARAŞTIRMASI:\\n'+st;
-              }else{
-                lastErr=(sj.error&&sj.error.message)||('Google Search ikinci aşama HTTP '+sr.status);
-                groundingDebug.push('Metin araması hatası: HTTP '+sr.status+'; '+lastErr);
-                if(sr.status===429)rateLimited=true;
-              }
-            }catch(se){lastErr=se.message||String(se)}
-            // İlk yeni model kaynak üretmediyse ikinci desteklenen Gemini modeliyle bir kez daha dene.
-            if(!groundingSources.length&&!rateLimited&&MODELS[prov].indexOf(m)===0&&MODELS[prov][1]){
-              const fm=MODELS[prov][1];
-              try{
-                const frs=await scanFetch('https://generativelanguage.googleapis.com/v1beta/models/'+fm+':generateContent?key='+encodeURIComponent(key),
-                  {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:searchPrompt}]}],tools:[{google_search:{}}]})});
-                const fjs=await frs.json();
-                if(frs.ok){
-                  const fc=fjs.candidates&&fjs.candidates[0],fg=fc&&fc.groundingMetadata;
-                  groundingDebug.push('Yedek metin araması: HTTP '+frs.status+'; model='+fm+'; finishReason='+(fc&&fc.finishReason||'yok')+'; metadata='+(fg?Object.keys(fg).join(','):'yok')+'; arama sorguları='+JSON.stringify(fg&&fg.webSearchQueries||[])+'; aday sayısı='+(fjs.candidates||[]).length);
-                  const fu=(fg&&fg.groundingChunks||[]).map(x=>x.web&&x.web.uri).filter(Boolean);
-                  groundingSources=[...new Set([...groundingSources,...fu])];
-                  const ft=fc&&fc.content&&fc.content.parts&&fc.content.parts.map(x=>x.text||'').join('\\n');
-                  if(ft)researchText+='\\n\\nYEDEK MODEL GOOGLE SEARCH ARAŞTIRMASI:\\n'+ft;
-                }else{
-                  lastErr=(fjs.error&&fjs.error.message)||('Yedek Google Search HTTP '+frs.status);
-                  groundingDebug.push('Yedek metin araması hatası: HTTP '+frs.status+'; '+lastErr);
+            const tavilyKey=localStorage.getItem('tavily_key')||'';
+            if(!tavilyKey){
+              lastErr='Tavily API anahtarı kaydedilmemiş. Ayarlar bölümünden Tavily anahtarını ekle.';
+              groundingDebug.push('Tavily araması atlandı: API anahtarı yok.');
+            }else{
+              const identity=researchText.slice(0,1800);
+              const searches=[
+                {market:'TÜRKİYE',query:'Türkiye ikinci el satılık ve satılmış '+identity+' Omega Seamaster De Ville saat TL Sahibinden mezat müzayede',country:'turkey',language:'tr'},
+                {market:'GLOBAL',query:'Omega Seamaster De Ville '+identity+' sold price completed auction eBay EveryWatch Chrono24 USD',country:null,language:'en'}
+              ];
+              for(const q of searches){
+                try{
+                  const payload={query:q.query,search_depth:'basic',topic:'general',max_results:6,include_answer:false,include_raw_content:false};
+                  if(q.country)payload.country=q.country;
+                  if(q.language)payload.language=q.language;
+                  const tr=await scanFetch('https://api.tavily.com/search',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+tavilyKey},body:JSON.stringify(payload)});
+                  const tj=await tr.json().catch(()=>({}));
+                  if(!tr.ok)throw new Error((tj.detail||tj.message||tj.error||('HTTP '+tr.status)));
+                  const results=(tj.results||[]).filter(x=>x.url&&/^https?:\/\//i.test(x.url));
+                  groundingDebug.push('Tavily '+q.market+': HTTP '+tr.status+'; sonuç='+results.length+'; kredi='+(tj.usage&&tj.usage.credits||'bilinmiyor'));
+                  for(const item of results){
+                    groundingSources.push(item.url);
+                    researchText+='\n\n['+q.market+' TAVILY SONUCU]\nBaşlık: '+(item.title||'')+'\nURL: '+item.url+'\nİçerik: '+(item.content||'').slice(0,1600);
+                  }
+                }catch(te){
+                  lastErr='Tavily '+q.market+' araması başarısız: '+te.message;
+                  groundingDebug.push(lastErr);
                 }
-              }catch(fe){lastErr=fe.message||String(fe);groundingDebug.push('Yedek metin araması hatası: '+lastErr)}
+              }
+              groundingSources=[...new Set(groundingSources)];
+              if(!groundingSources.length)lastErr=lastErr||'Tavily arama sonucu doğrulanabilir URL içermedi.';
             }
           }
-          const formatPrompt='Aşağıdaki araştırma çıktısını SADECE verilen JSON şemasına uygun tek bir JSON nesnesine dönüştür. Her alanı mutlaka tamamla. Metinleri kısa tut; emsal özetlerinde en fazla 2 kayıt kullan. Hiçbir bilgi, fiyat veya URL uydurma. Kaynak dizilerine yalnızca aşağıda Google Search tarafından sağlanan URL listesindeki, araştırma metninde gerçekten ilgili emsal olarak kullanılan adresleri koy. Global kaynakları global_kaynaklar alanına, Türkiye kaynaklarını turkiye_kaynaklar alanına yaz; aynı URL’yi iki pazara birden atama. Araştırma metninde kaynak URL’si açıkça belirtilmişse tam URL’yi koru. Eksik metin alanlarını boş, eksik sayısal alanları 0, kaynak dizilerini boş bırak. Türkiye ve global pazarları birbirine karıştırma. Google Search doğrulanmış URL listesi: '+JSON.stringify(groundingSources)+'\\nÖNEMLİ: Global emsal özetinde adı geçen uluslararası sitelerin URL’lerini global_kaynaklar alanına mutlaka koy. Türkiye dışındaki bir siteyi sırf alan adı bilinmiyor diye atlama. Türkiye kaynaklarını yalnızca turkiye_kaynaklar alanına koy.\\nAraştırma çıktısı:\\n'+researchText.slice(0,18000);
+          const formatPrompt='Aşağıdaki araştırma çıktısını SADECE verilen JSON şemasına uygun tek bir JSON nesnesine dönüştür. Her alanı mutlaka tamamla. Metinleri kısa tut; emsal özetlerinde en fazla 2 kayıt kullan. Hiçbir bilgi, fiyat veya URL uydurma. Kaynak dizilerine yalnızca aşağıda Tavily Search tarafından sağlanan URL listesindeki, araştırma metninde gerçekten ilgili emsal olarak kullanılan adresleri koy. Global kaynakları global_kaynaklar alanına, Türkiye kaynaklarını turkiye_kaynaklar alanına yaz; aynı URL’yi iki pazara birden atama. Araştırma metninde kaynak URL’si açıkça belirtilmişse tam URL’yi koru. Eksik metin alanlarını boş, eksik sayısal alanları 0, kaynak dizilerini boş bırak. Türkiye ve global pazarları birbirine karıştırma. Tavily Search tarafından döndürülen URL listesi: '+JSON.stringify(groundingSources)+'\\nÖNEMLİ: Global emsal özetinde adı geçen uluslararası sitelerin URL’lerini global_kaynaklar alanına mutlaka koy. Türkiye dışındaki bir siteyi sırf alan adı bilinmiyor diye atlama. Türkiye kaynaklarını yalnızca turkiye_kaynaklar alanına koy.\\nAraştırma çıktısı:\\n'+researchText.slice(0,18000);
           if(groundingSources.length){
           const fr=await scanFetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+encodeURIComponent(key),
             {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:formatPrompt}]}],generationConfig:{responseMimeType:'application/json',responseSchema:watchSchema,temperature:0,maxOutputTokens:4096}})});
@@ -513,7 +527,7 @@ YALNIZCA şu JSON nesnesini üret, Markdown ekleme:
           }else{
             // Doğrulanmış Search kaynağı yoksa ek Gemini çağrısı yapma; ilk görsel yanıtını koru.
             text=researchText;
-            groundingDebug.push('JSON biçimlendirme atlandı: doğrulanmış Google Search kaynağı yok; piyasa değerleri 0 bırakıldı.');
+            groundingDebug.push('JSON biçimlendirme atlandı: doğrulanmış Tavily Search kaynağı yok; piyasa değerleri 0 bırakıldı.');
           }
         }
       }else{
