@@ -620,15 +620,19 @@ YALNIZCA şu JSON nesnesini üret, Markdown ekleme:
     result.guven='Türkiye: '+(result.turkiye_guven||'Belirtilmedi')+' | Global: '+(result.global_guven||'Belirtilmedi');
     result.emsal_ozeti='TÜRKİYE: '+(result.turkiye_emsal_ozeti||'—')+' | GLOBAL: '+(result.global_emsal_ozeti||'—');
     if(!verifiedTurkey.length&&!verifiedGlobal.length){
-      result.fiyat_yontemi='İki pazar için de doğrulanmış Google Search kaynağı bulunamadı; fiyatlar boş bırakıldı.';
+      result.fiyat_yontemi=prov==='gemini'?'Google Search üzerinden doğrulanmış kaynak alınamadı; fiyatlar boş bırakıldı.':'Seçili sağlayıcı canlı web araması/Google Search grounding sağlamıyor; doğrulanmış emsal olmadan fiyat yayımlanmadı.';
       result.arasturma=(result.arasturma||'')+' Her iki pazar için de doğrulanmış kaynak bulunamadığından fiyat yayımlanmadı.';
     }
     document.getElementById('f_ai').value=JSON.stringify(result);
     applyAI();
-    if(prov==='gemini'&&!groundingSources.length){
-      alert('Saat tanımlandı ancak Google Search kaynak URL’si döndürmedi; fiyatlar güvenlik için boş bırakıldı.\\n\\nTANILAMA:\\n'+(groundingDebug.join('\\n')||'Google Search yanıt ayrıntısı alınamadı.')+'\\nSon API hatası: '+(lastErr||'yok')+'\\nAraştırma yanıtı: '+String(researchText||'').slice(0,500).replace(/\\s+/g,' '));
+    if(!verifiedTurkey.length&&!verifiedGlobal.length){
+      const providerNames={gemini:'Google Gemini',groq:'Groq',mistral:'Mistral',hf:'Hugging Face'};
+      const cause=prov==='gemini'?'Google Search kaynak URL’si alınamadı.':'Seçili sağlayıcı ('+(providerNames[prov]||prov)+') canlı Google Search grounding sağlamıyor; bu nedenle kaynak doğrulaması yapılamadı.';
+      alert('Saat tanımlandı ancak Türkiye ve global piyasa değerleri doğrulanmış emsal bulunamadığı için boş bırakıldı.\\n\\nNEDEN: '+cause+'\\n\\nTANILAMA:\\nSağlayıcı: '+(providerNames[prov]||prov)+'\\n'+(groundingDebug.join('\\n')||'Google Search tanılaması bu sağlayıcıda çalıştırılmadı.')+'\\nSon API hatası: '+(lastErr||'yok')+'\\nAraştırma yanıtı: '+String(researchText||'').slice(0,500).replace(/\\s+/g,' '));
+    }else if(!verifiedTurkey.length||!verifiedGlobal.length){
+      alert('Saat tanımlandı. Ancak '+(!verifiedTurkey.length?'Türkiye':'global')+' piyasası için doğrulanmış emsal bulunamadı; yalnızca kaynak doğrulanan pazarın değeri gösterildi.');
     }else{
-      alert('✓ Bilgiler otomatik dolduruldu. Kontrol edip düzeltmek istersen alanları değiştirebilirsin.');
+      alert('✓ Bilgiler ve her iki pazar için kaynaklar otomatik dolduruldu. Kontrol edip düzeltmek istersen alanları değiştirebilirsin.');
     }
   }catch(e){
     document.getElementById('f_ai').value=JSON.stringify(result);
