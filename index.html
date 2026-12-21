@@ -313,7 +313,7 @@ function swapHero(el){
 function closeM(id){document.getElementById(id).classList.remove('on')}
 
 const MODELS={
-  gemini:['gemini-2.5-flash','gemini-2.0-flash'],
+  gemini:['gemini-3.8-flash','gemini-3.5-flash-lite'],
   groq:['qwen/qwen3.8-27b'],
   mistral:['pixtral-12b-2409','mistral-small-latest'],
   hf:['Qwen/Qwen3-VL-8B-Instruct','Qwen/Qwen2.5-VL-72B-Instruct','meta-llama/Llama-4-Scout-17B-16E-Instruct']
@@ -436,7 +436,7 @@ YALNIZCA şu JSON nesnesini üret, Markdown ekleme:
           required:['marka','model','referans_no','uretim_yili','mekanizma','kasa','kordon','turkiye_piyasa_degeri_tl','turkiye_piyasa_alt_tl','turkiye_piyasa_ust_tl','turkiye_guven','turkiye_emsal_ozeti','turkiye_kaynaklar','global_piyasa_degeri_usd','global_piyasa_alt_usd','global_piyasa_ust_usd','global_guven','global_emsal_ozeti','global_kaynaklar','degerleme_tarihi','arasturma']
         };
         r=await scanFetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+encodeURIComponent(key),
-          {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:parts}],tools:[{google_search:{}}]})});
+          {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:parts}]})});
         let j=await r.json();
         if(!r.ok){
           lastErr=(j.error&&j.error.message)||('HTTP '+r.status);
@@ -456,7 +456,7 @@ YALNIZCA şu JSON nesnesini üret, Markdown ekleme:
           researchText=text;
           // Görsel tanımlama isteği Search grounding üretmediyse, bulunan saat kimliğiyle
           // ayrıca yalnızca metin içeren bir Google Search isteği yap.
-          if(!groundingSources.length){
+          {
             try{
               const searchPrompt='Aşağıdaki saat tanımını esas alarak Google Search ile mutlaka ayrı ayrı araştırma yap. GLOBAL: '+researchText.slice(0,5000)+' Türkiye dışındaki gerçekleşmiş satışları ve güncel ilanları; eBay sold/completed, EveryWatch, Chrono24, WatchCharts, WatchPatrol, açık artırma sonuçları. TÜRKİYE: aynı saat/model için Sahibinden, Türkiye saat satıcıları ve mezatlarında yerel ilan/satışları ara. Her emsalde URL, fiyat, para birimi, tarih ve satış mı aktif ilan mı olduğunu belirt. Global USD, Türkiye TL. Bulamadığın pazarda fiyat uydurma. Yalnızca doğrulanabilir sonuçları aktar.';
               const sr=await scanFetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+encodeURIComponent(key),
