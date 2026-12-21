@@ -422,8 +422,21 @@ YALNIZCA şu JSON nesnesini üret, Markdown ekleme:
       if(prov==='gemini'){
         const parts=[{text:prompt}];
         photoData.slice(0,3).forEach(d=>parts.push({inlineData:{mimeType:'image/jpeg',data:d.split(',')[1]}}));
+        const watchSchema={
+          type:'OBJECT',
+          properties:{
+            marka:{type:'STRING'},model:{type:'STRING'},referans_no:{type:'STRING'},uretim_yili:{type:'STRING'},
+            mekanizma:{type:'STRING'},kasa:{type:'STRING'},kordon:{type:'STRING'},
+            turkiye_piyasa_degeri_tl:{type:'NUMBER'},turkiye_piyasa_alt_tl:{type:'NUMBER'},turkiye_piyasa_ust_tl:{type:'NUMBER'},
+            turkiye_guven:{type:'STRING'},turkiye_emsal_ozeti:{type:'STRING'},turkiye_kaynaklar:{type:'ARRAY',items:{type:'STRING'}},
+            global_piyasa_degeri_usd:{type:'NUMBER'},global_piyasa_alt_usd:{type:'NUMBER'},global_piyasa_ust_usd:{type:'NUMBER'},
+            global_guven:{type:'STRING'},global_emsal_ozeti:{type:'STRING'},global_kaynaklar:{type:'ARRAY',items:{type:'STRING'}},
+            degerleme_tarihi:{type:'STRING'},arasturma:{type:'STRING'}
+          },
+          required:['marka','model','referans_no','uretim_yili','mekanizma','kasa','kordon','turkiye_piyasa_degeri_tl','turkiye_piyasa_alt_tl','turkiye_piyasa_ust_tl','turkiye_guven','turkiye_emsal_ozeti','turkiye_kaynaklar','global_piyasa_degeri_usd','global_piyasa_alt_usd','global_piyasa_ust_usd','global_guven','global_emsal_ozeti','global_kaynaklar','degerleme_tarihi','arasturma']
+        };
         r=await scanFetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+encodeURIComponent(key),
-          {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:parts}],tools:[{google_search:{}}]})});
+          {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:parts}],tools:[{google_search:{}}],generationConfig:{responseMimeType:'application/json',responseSchema:watchSchema}})});
         let j=await r.json();
         if(!r.ok){
           lastErr=(j.error&&j.error.message)||('HTTP '+r.status);
@@ -471,12 +484,32 @@ YALNIZCA şu JSON nesnesini üret, Markdown ekleme:
     alert('Tarama başarısız: '+(lastErr||'yanıt alınamadı')+kotaMesaji+(yetkisiz?' — API anahtarını kontrol et:':''));
     if(yetkisiz)openSettings();
     return}
-  text=text.replace(/```json|```/gi,'').trim();
-  // Model JSON öncesi/sonrası kısa açıklama üretirse nesneyi ayıkla.
-  const jsonStart=text.indexOf('{'),jsonEnd=text.lastIndexOf('}');
-  if(jsonStart>=0&&jsonEnd>jsonStart) text=text.slice(jsonStart,jsonEnd+1);
+  function extractWatchJSON(raw){
+    const cleaned=String(raw||'').replace(String.fromCharCode(65279),'').replaceAll('```json','').replaceAll('```JSON','').replaceAll('```','').trim();
+    try{const direct=JSON.parse(cleaned);if(direct&&typeof direct==='object'&&!Array.isArray(direct))return direct;}catch(_){}
+    for(let start=cleaned.indexOf('{');start>=0;start=cleaned.indexOf('{',start+1)){
+      let depth=0,inString=false,escaped=false;
+      for(let i=start;i<cleaned.length;i++){
+        const ch=cleaned[i];
+        if(inString){if(escaped)escaped=false;else if(ch==='\\\\')escaped=true;else if(ch==='"')inString=false;continue;}
+        if(ch==='"'){inString=true;continue;}
+        if(ch==='{')depth++;
+        else if(ch==='}'){
+          depth--;
+          if(depth===0){try{const value=JSON.parse(cleaned.slice(start,i+1));if(value&&typeof value==='object'&&!Array.isArray(value))return value;}catch(_){}break;}
+        }
+      }
+    }
+    throw new Error('JSON nesnesi bulunamadı veya yanıt yarım kaldı.');
+  }
+  let result;
+  try{result=extractWatchJSON(text);}catch(e){
+    document.getElementById('f_ai').value=text;
+    const preview=String(text||'').slice(0,240).replaceAll('\\n',' ').replaceAll('\\r',' ');
+    alert('AI yanıtı JSON olarak çözümlenemedi: '+e.message+'\\nYanıt başlangıcı: '+preview);
+    return;
+  }
   try{
-    const result=JSON.parse(text);
     // Yalnızca Google'ın gerçek grounding metadata'sından gelen URL'leri kaynak kabul et.
     const grounding=[...new Set(prov==='gemini'?groundingSources:[])];
     // Modelin her pazar için verdiği URL'leri yalnızca Google grounding sonuçlarında da varsa kabul et.
@@ -512,8 +545,8 @@ YALNIZCA şu JSON nesnesini üret, Markdown ekleme:
     applyAI();
     alert('✓ Bilgiler otomatik dolduruldu. Kontrol edip düzeltmek istersen alanları değiştirebilirsin.');
   }catch(e){
-    document.getElementById('f_ai').value=text;
-    alert('Yanıt JSON formatında değildi; metin AI kartı alanına yazıldı, alanları elle doldurabilirsin.');
+    document.getElementById('f_ai').value=JSON.stringify(result);
+    alert('JSON alındı ancak alanlara aktarılırken hata oluştu: '+e.message);
   }
 }
 
