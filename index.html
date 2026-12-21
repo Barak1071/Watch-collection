@@ -154,8 +154,8 @@
     <label>AI BİLGİ KARTI (Hermes'ten gelen JSON)</label>
     <textarea id="f_ai" placeholder='Hermes "bu saati araştır" dediğinde ürettiği JSON kartını buraya yapıştır — yıl, model, teknik özellikler ve piyasa değeri otomatik dolar'></textarea>
     <div class="hint">Fotoğrafı sohbete atıp "araştır" demen yeterli; kartı buraya yapıştırınca alanlar otomatik dolar.</div>
-    <button class="btn" onclick="saveWatch()">Kaydet</button>
-    <button class="btn gray" id="editRevalueBtn" style="display:none" onclick="saveEditsAndResearch()">🔎 Bilgileri Kaydet ve Yeniden Piyasa Araştır</button>
+    <button type="button" class="btn" id="saveWatchBtn">Kaydet</button>
+    <button type="button" class="btn gray" id="editRevalueBtn" style="display:none">🔎 Bilgileri Kaydet ve Yeniden Piyasa Araştır</button>
   </div>
 </div>
 
@@ -807,6 +807,18 @@ function importJSON(inp){const f=inp.files[0];if(!f)return;const r=new FileReade
     watches=j;save();render();alert(j.length+' saat geri yüklendi');}catch(_){alert('Geçersiz yedek dosyası')}};
   r.readAsText(f);}
 
+// Kaydetme butonlarını inline onclick yerine doğrudan olay dinleyicileriyle bağla.
+const saveWatchButton=document.getElementById('saveWatchBtn');
+if(saveWatchButton) saveWatchButton.addEventListener('click',()=>{
+  try{saveWatch()}catch(err){console.error('Saat kaydetme hatası:',err);alert('Kaydetme sırasında hata oluştu: '+(err&&err.message?err.message:String(err)));}
+});
+const editRevalueButton=document.getElementById('editRevalueBtn');
+if(editRevalueButton) editRevalueButton.addEventListener('click',()=>{
+  try{saveEditsAndResearch()}catch(err){console.error('Yeniden araştırma başlatma hatası:',err);alert('İşlem başlatılamadı: '+(err&&err.message?err.message:String(err)));}
+});
+window.addEventListener('error',event=>{
+  console.error('Uygulama JavaScript hatası:',event.error||event.message);
+});
 render();
 </script>
 </body>
