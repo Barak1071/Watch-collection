@@ -90,7 +90,7 @@
       <br><br>
       🔒 Anahtar sadece bu telefonun hafızasında saklanır, hiçbir yere gönderilmez.
     </p>
-    <label>GEMINI API ANAHTARI</label><input id="f_key" placeholder="AIza...">
+    <label id="keyLabel">API ANAHTARI</label><input id="f_key" placeholder="AIza..., gsk_... veya başka sağlayıcı anahtarı">
     <button class="btn" onclick="saveKey()">Kaydet</button>
   </div>
 </div>
@@ -259,7 +259,7 @@ function swapHero(el){
 function closeM(id){document.getElementById(id).classList.remove('on')}
 
 const MODELS={
-  gemini:['gemini-3.8-flash','gemini-3.7-flash'],
+  gemini:['gemini-3.8-flash','gemini-3.5-flash-lite'],
   groq:['qwen/qwen3.8-27b'],
   mistral:['pixtral-12b-2409','mistral-small-latest'],
   hf:['Qwen/Qwen3-VL-8B-Instruct','Qwen/Qwen2.5-VL-72B-Instruct','meta-llama/Llama-4-Scout-17B-16E-Instruct']
@@ -274,11 +274,35 @@ function providerOf(key){
 function openSettings(){
   document.getElementById('f_key').value=localStorage.getItem('gemini_key')||'';
   document.getElementById('setModal').classList.add('on');
+  updateKeyLabel();
 }
-function saveKey(){
+function updateKeyLabel(){
   const k=document.getElementById('f_key').value.trim();
-  if(k) localStorage.setItem('gemini_key',k); else localStorage.removeItem('gemini_key');
-  closeM('setModal');
+  const p=k?providerOf(k):'gemini';
+  const names={gemini:'GOOGLE GEMINI API ANAHTARI',groq:'GROQ API ANAHTARI',mistral:'MISTRAL API ANAHTARI',hf:'HUGGING FACE TOKEN'};
+  document.getElementById('keyLabel').textContent=names[p]||'API ANAHTARI';
+}
+document.getElementById('f_key').addEventListener('input',updateKeyLabel);
+async function saveKey(){
+  const k=document.getElementById('f_key').value.trim();
+  if(!k){localStorage.removeItem('gemini_key');closeM('setModal');return}
+  const p=providerOf(k), btn=document.querySelector('#setModal .btn'), old=btn.textContent;
+  btn.disabled=true;btn.textContent='Bağlantı test ediliyor...';
+  try{
+    let url,headers={};
+    if(p==='gemini') url='https://generativelanguage.googleapis.com/v1beta/models?key='+encodeURIComponent(k);
+    else if(p==='groq'){url='https://api.groq.com/openai/v1/models';headers.Authorization='Bearer '+k;}
+    else if(p==='mistral'){url='https://api.mistral.ai/v1/models';headers.Authorization='Bearer '+k;}
+    else throw new Error('Hugging Face anahtarları için bu sürümde otomatik bağlantı testi desteklenmiyor. Gemini veya Groq anahtarı kullan.');
+    const r=await fetch(url,{headers});
+    const body=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error((body.error&&body.error.message)||body.message||('HTTP '+r.status));
+    localStorage.setItem('gemini_key',k);
+    closeM('setModal');
+    alert('✓ API anahtarı doğrulandı. '+p.toUpperCase()+' bağlantısı hazır.');
+  }catch(e){
+    alert('API anahtarı doğrulanamadı: '+e.message+'\n\nAnahtarın doğru sağlayıcıdan oluşturulduğunu ve API erişiminin açık olduğunu kontrol et.');
+  }finally{btn.disabled=false;btn.textContent=old}
 }
 
 async function scanWatch(){
