@@ -572,12 +572,13 @@ YALNIZCA şu JSON nesnesini üret, Markdown ekleme:
     // Biçimlendirme modeli kaynak dizilerini boş bırakırsa Google'ın gerçekten kullandığı grounding URL'lerini alan adına göre ayır.
     const globalHosts=['ebay.','chrono24.','everywatch.','watchcharts.','watchpatrol.','sothebys.','christies.','bonhams.','catawiki.','hodinkee.','watchuseek.'];
     const turkeyHosts=['sahibinden.','letgo.','dolap.','mezat.','antikacim.','gittigidiyor.'];
-    const hostOf=u=>{try{return new URL(u).hostname.toLowerCase().replace(/^www\\./,'')}catch(_){return ''}};
+    const hostOf=u=>{try{return new URL(u).hostname.toLowerCase().replace(/^www\./,'')}catch(_){return ''}};
     if(!verifiedGlobal.length)verifiedGlobal=grounding.filter(u=>globalHosts.some(h=>hostOf(u).includes(h)));
     if(!verifiedTurkey.length)verifiedTurkey=grounding.filter(u=>turkeyHosts.some(h=>hostOf(u).includes(h))||hostOf(u).endsWith('.com.tr'));
     result.global_kaynaklar=verifiedGlobal;
     result.turkiye_kaynaklar=verifiedTurkey;
     result.kaynaklar=[...new Set([...verifiedGlobal,...verifiedTurkey])];
+    result.arasturma=(result.arasturma||'')+' [Kaynak tanılama: Google Search URL='+grounding.length+'; global eşleşme='+verifiedGlobal.length+'; Türkiye eşleşme='+verifiedTurkey.length+'; alan adları='+[...new Set(grounding.map(hostOf).filter(Boolean))].slice(0,12).join(', ')+']';
     // Eski kartlarda piyasa_* alanları Türkiye TL olarak yorumlanır.
     if(result.turkiye_piyasa_degeri_tl==null)result.turkiye_piyasa_degeri_tl=result.piyasa_degeri||0;
     if(result.turkiye_piyasa_alt_tl==null)result.turkiye_piyasa_alt_tl=result.piyasa_alt||0;
