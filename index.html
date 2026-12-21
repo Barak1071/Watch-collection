@@ -327,7 +327,7 @@ async function scanWatch(){
   btn.disabled=true; btn.textContent='⏳ Fotoğraflar taranıyor...';
   const prompt='Sen deneyimli bir vintage ve koleksiyon saati eksperisin. Kadran yazısı/logosu, kasa formu, indeksler, ibreler, takvim, alt kadranlar ve görülebilen kapak/mekanizma işaretlerini ayrı ayrı incele. Fotoğraftan kanıtlanamayan marka/model/referans/yıl/kalibreyi kesinmiş gibi yazma; benzer modelleri birbirine karıştırma. Birden fazla fotoğrafı birlikte değerlendir. Önce marka + model + referans ile güncel aktif ilanları web üzerinden ara; aynı referans ve varyantı önceliklendir. Benzer modelleri ayrı belirt, kondisyon ve orijinallik farklarını hesaba kat. İlan fiyatını gerçekleşmiş satış fiyatı diye sunma. İlan bulunamazsa bunu açıkça söyle ve marka segmenti, dönem, mekanizma, kasa malzemesi, nadirlik, orijinallik ve karşılaştırılabilir modellerin bilgisiyle temkinli bir TL tahmin aralığı üret. Kur uydurma. SADECE şu JSON ile yanıt ver: {"marka":"","model":"","referans_no":"","uretim_yili":"","mekanizma":"","kasa":"","kordon":"","piyasa_degeri":0,"piyasa_alt":0,"piyasa_ust":0,"guven":"Düşük/Orta/Yüksek — gerekçe","arasturma":"Kimlik, kondisyon/orijinallik uyarısı, bulunan ilan özeti veya teknik tahmin gerekçesi. İlan ve satış fiyatı ayrımı.","kaynaklar":["https://..."]}. piyasa_degeri aralığın ortasına yakın olsun. Kaynak yoksa kaynaklar boş dizi olsun; URL uydurma. Fotoğraftan saatin çalıştığını, servis gördüğünü veya parçaların orijinal olduğunu varsayma.';
   const prov=providerOf(key);
-  let text=null,lastErr=null;
+  let text=null,lastErr=null,groundingSources=[];
   for(const m of MODELS[prov]){
     try{
       let r;
@@ -345,6 +345,8 @@ async function scanWatch(){
           j=await r.json();
           if(!r.ok){lastErr=(j.error&&j.error.message)||('HTTP '+r.status);continue}
         }
+        const gm=j.candidates&&j.candidates[0]&&j.candidates[0].groundingMetadata;
+        groundingSources=(gm&&gm.groundingChunks||[]).map(x=>x.web&&x.web.uri).filter(Boolean);
         text=j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts&&j.candidates[0].content.parts.map(x=>x.text||'').join('\n');
       }else{
         const api=prov==='groq'?'https://api.groq.com/openai/v1/chat/completions':prov==='hf'?'https://router.huggingface.co/v1/chat/completions':'https://api.mistral.ai/v1/chat/completions';
@@ -368,7 +370,9 @@ async function scanWatch(){
     return}
   text=text.replace(/```json|```/g,'').trim();
   try{
-    document.getElementById('f_ai').value=JSON.stringify(JSON.parse(text));
+    const result=JSON.parse(text);
+    if(groundingSources.length) result.kaynaklar=[...new Set([...groundingSources,...(Array.isArray(result.kaynaklar)?result.kaynaklar:[])])];
+    document.getElementById('f_ai').value=JSON.stringify(result);
     applyAI();
     alert('✓ Bilgiler otomatik dolduruldu. Kontrol edip düzeltmek istersen alanları değiştirebilirsin.');
   }catch(e){
