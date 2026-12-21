@@ -292,12 +292,20 @@ function saveWatch(){
   const w={id:editId||Date.now(),brand:g('f_brand'),model:g('f_model'),year:g('f_year'),
     move:g('f_move'),cs:g('f_case'),strap:g('f_strap'),movementParts:g('f_movementParts'),dial:g('f_dial'),hands:g('f_hands'),crown:g('f_crown'),crystal:g('f_crystal'),buckle:g('f_buckle'),caseCondition:g('f_caseCondition'),paid:g('f_paid'),ref:g('f_ref'),value:g('f_value'),low:g('f_low'),high:g('f_high'),globalValue:g('f_global_value'),globalLow:g('f_global_low'),globalHigh:g('f_global_high'),globalConfidence:g('f_global_conf'),globalMethod:g('f_global_method'),globalSources:g('f_global_sources'),valuationDate:g('f_date'),confidence:g('f_conf'),method:g('f_method'),sources:g('f_sources'),notes:g('f_notes'),ai:!!document.getElementById('f_ai').value.trim()};
   if(photoData){w.photo=photoData[0]; w.photos=photoData;}
+  // Kayıt öncesi koleksiyonun bir kopyasını tut; depolama hatasında arayüzü
+  // başarılıymış gibi kapatma ve bellekteki kayıtları da geri al.
+  const previous=watches.slice();
   if(editId){
     const i=watches.findIndex(x=>x.id==editId),old=watches[i]||{};
     const identityChanged=['brand','model','year','move','cs','strap','ref'].some(k=>String(old[k]||'').trim()!==String(w[k]||'').trim());
+    if(i<0){alert('Düzenlenecek saat kaydı bulunamadı.');return null;}
     watches[i]={...old,...w,...(identityChanged?{valuationStale:true}:{})};
   }else watches.push(w);
-  save();render();closeM('addModal');
+  if(!save()){
+    watches=previous;
+    return null;
+  }
+  render();closeM('addModal');
   return w.id;
 }
 
