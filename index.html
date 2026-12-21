@@ -259,8 +259,11 @@ function saveWatch(){
   const w={id:editId||Date.now(),brand:g('f_brand'),model:g('f_model'),year:g('f_year'),
     move:g('f_move'),cs:g('f_case'),strap:g('f_strap'),paid:g('f_paid'),ref:g('f_ref'),value:g('f_value'),low:g('f_low'),high:g('f_high'),globalValue:g('f_global_value'),globalLow:g('f_global_low'),globalHigh:g('f_global_high'),globalConfidence:g('f_global_conf'),globalMethod:g('f_global_method'),globalSources:g('f_global_sources'),valuationDate:g('f_date'),confidence:g('f_conf'),method:g('f_method'),sources:g('f_sources'),notes:g('f_notes'),ai:!!document.getElementById('f_ai').value.trim()};
   if(photoData){w.photo=photoData[0]; w.photos=photoData;}
-  if(editId){const i=watches.findIndex(x=>x.id==editId); watches[i]={...watches[i],...w};}
-  else watches.push(w);
+  if(editId){
+    const i=watches.findIndex(x=>x.id==editId),old=watches[i]||{};
+    const identityChanged=['brand','model','year','move','cs','strap','ref'].some(k=>String(old[k]||'').trim()!==String(w[k]||'').trim());
+    watches[i]={...old,...w,...(identityChanged?{valuationStale:true}:{})};
+  }else watches.push(w);
   save();render();closeM('addModal');
 }
 
@@ -293,7 +296,9 @@ function openDetail(id){
     <div class="row"><span class="k">Kaynaklar</span><span class="v" style="white-space:pre-wrap;word-break:break-word">${esc(w.globalSources)||'—'}</span></div>
     <div class="row"><span class="k">Değerleme Tarihi</span><span class="v">${esc(w.valuationDate)||'—'}</span></div>
     <div class="row"><span class="k">Notlar</span><span class="v">${esc(w.notes)||'—'}</span></div>
+    ${w.valuationStale?'<div class="hint" style="color:#e5bd72;margin:12px 0">Teknik bilgiler değiştirildi. Gösterilen eski piyasa değerleri güncel bilgilerle henüz doğrulanmadı.</div>':''}
     <button class="btn" onclick="editWatch(${w.id})">Düzenle</button>
+    <button class="btn gray" id="revalueBtn" onclick="researchEditedWatch(${w.id})">🔎 Düzeltilmiş Bilgilerle Yeniden Piyasa Araştırması</button>
     <button class="btn red" onclick="delWatch(${w.id})">Sil</button>`;
   document.getElementById('detailModal').classList.add('on');
 }
@@ -308,6 +313,56 @@ function editWatch(id){const w=watches.find(x=>x.id==id);editId=id;photoData=nul
   document.getElementById('f_notes').value=w.notes;document.getElementById('f_ai').value='';
   const b=document.getElementById('photoBox');b.src=w.photo;b.style.display='block';
   closeM('detailModal');document.getElementById('addModal').classList.add('on');}
+
+async function researchEditedWatch(id){
+  if(scanInProgress)return;
+  const w=watches.find(x=>x.id==id);if(!w)return;
+  const tavilyKey=localStorage.getItem('tavily_key')||'';
+  const geminiKey=localStorage.getItem('gemini_key')||SITE_KEY;
+  if(!tavilyKey){alert('Piyasa araştırması için Tavily API anahtarı gerekli. Ayarlar bölümünden ekleyebilirsin.');openSettings();return}
+  if(!geminiKey||providerOf(geminiKey)!=='gemini'){alert('Araştırma sonuçlarını yapılandırmak için Google Gemini API anahtarı gerekli. Ayarlardan Gemini anahtarını kontrol et.');openSettings();return}
+  const btn=document.getElementById('revalueBtn'),oldText=btn?btn.textContent:'';
+  scanInProgress=true;if(btn){btn.disabled=true;btn.textContent='⏳ Türkiye ve global piyasa araştırılıyor...'}
+  const today=new Date().toISOString().slice(0,10);
+  const identity=[w.brand,w.model,w.ref?'Referans '+w.ref:'',w.year?'Üretim yılı '+w.year:'',w.move?'Mekanizma '+w.move:'',w.cs?'Kasa/bezel malzemesi ve ölçüleri '+w.cs:'',w.strap?'Kordon '+w.strap:''].filter(Boolean).join('; ');
+  const searches=[
+    {market:'turkiye',query:'Türkiye satılık satılmış vintage kol saati '+identity+' TL Sahibinden mezat müzayede',country:'turkey'},
+    {market:'global',query:'vintage wristwatch '+identity+' sold completed auction price USD eBay EveryWatch Chrono24',country:null}
+  ];
+  let research=[],marketUrls={turkiye:[],global:[]};
+  try{
+    for(const q of searches){
+      const payload={query:q.query,search_depth:'advanced',topic:'general',max_results:8,include_answer:false,include_raw_content:false};
+      if(q.country)payload.country=q.country;
+      const tr=await scanFetch('https://api.tavily.com/search',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+tavilyKey},body:JSON.stringify(payload)});
+      const tj=await tr.json().catch(()=>({}));
+      if(!tr.ok)throw new Error('Tavily '+q.market+' HTTP '+tr.status+': '+(tj.detail||tj.message||tj.error||'Arama başarısız'));
+      for(const item of (tj.results||[]).filter(x=>x.url&&/^https?:\/\//i.test(x.url))){
+        marketUrls[q.market].push(item.url);
+        research.push('['+q.market.toUpperCase()+'] '+(item.title||'')+'\nURL: '+item.url+'\n'+(item.content||'').slice(0,1800));
+      }
+    }
+    const allUrls=[...new Set([...marketUrls.turkiye,...marketUrls.global])];
+    if(!allUrls.length)throw new Error('Tavily hiçbir kaynak URL döndürmedi; fiyatlar değiştirilmedi.');
+    const prompt='Bugün '+today+'. Aşağıdaki güncellenmiş saat bilgileri ve Tavily arama sonuçlarına dayanarak iki pazarı ayrı değerlendir. SAAT BİLGİLERİ: '+identity+'.\nÇOK ÖNEMLİ VARYANT KURALI: Kasa/bezel açıklamasındaki malzemeyi birebir dikkate al. 18K/18 ayar som altın bezel ile altın kaplama, gold plated, gold-tone, gold filled, rolled gold veya PVD kaplama aynı değildir. Som altın olduğu belirtilen saati kaplama emsalleriyle fiyatlandırma; kaplama olanları som altın emsali diye sunma. Malzeme doğrulanamıyorsa bunu açıkça belirt, fiyatı temkinli tut veya 0 bırak. Kasa ve bezel farklı malzemeyse ayrıştır. Yalnızca aynı referans ve malzeme varyantı, ardından yakın teknik eşdeğerleri kullan.\nTürkiye fiyatı yalnızca Türkiye kaynaklarından TL olarak; global fiyatı yalnızca uluslararası kaynaklardan USD olarak hesapla. Kur dönüşümüyle bir pazardan diğerini türetme. Satılmış işlem ve aktif ilanı ayır; aktif ilanı gerçekleşmiş satış diye gösterme. Son 90 gün öncelikli; tarih yoksa açıkça belirt. Emsal, fiyat, tarih veya URL uydurma. Her pazarda kaynak yoksa ilgili fiyatları 0 yap.\nTavily URL listesi: '+JSON.stringify(allUrls)+'\nAraştırma sonuçları:\n'+research.join('\n\n')+'\nYalnızca geçerli JSON döndür; şema: {"turkiye_piyasa_degeri_tl":0,"turkiye_piyasa_alt_tl":0,"turkiye_piyasa_ust_tl":0,"turkiye_guven":"","turkiye_emsal_ozeti":"","turkiye_kaynaklar":[],"global_piyasa_degeri_usd":0,"global_piyasa_alt_usd":0,"global_piyasa_ust_usd":0,"global_guven":"","global_emsal_ozeti":"","global_kaynaklar":[],"degerleme_tarihi":"'+today+'","arasturma":""}. Kaynakları yalnızca URL listesinden seç ve doğru pazara ata.';
+    const model=MODELS.gemini[0];
+    const fr=await scanFetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent?key='+encodeURIComponent(geminiKey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:0,maxOutputTokens:3000}})});
+    const fj=await fr.json().catch(()=>({}));
+    if(!fr.ok)throw new Error('Gemini HTTP '+fr.status+': '+(fj.error&&fj.error.message||'Sonuçlar düzenlenemedi'));
+    const raw=fj.candidates&&fj.candidates[0]&&fj.candidates[0].content&&fj.candidates[0].content.parts&&fj.candidates[0].content.parts.map(x=>x.text||'').join('\n');
+    if(!raw)throw new Error('Gemini boş yanıt verdi.');
+    const clean=raw.replace(/^﻿/,'').replace(/\x60{3}(?:json)?/gi,'').trim();
+    const result=JSON.parse(clean);
+    const norm=u=>{try{const x=new URL(u);x.hash='';x.search='';return x.href.toLowerCase().replace(/\/$/,'')}catch(_){return ''}};
+    const allowTR=new Set(marketUrls.turkiye.map(norm)),allowGL=new Set(marketUrls.global.map(norm));
+    const trSrc=[...new Set((result.turkiye_kaynaklar||[]).map(norm).filter(u=>u&&allowTR.has(u)))];
+    const glSrc=[...new Set((result.global_kaynaklar||[]).map(norm).filter(u=>u&&allowGL.has(u)))];
+    const patch={value:trSrc.length?Number(result.turkiye_piyasa_degeri_tl)||0:0,low:trSrc.length?Number(result.turkiye_piyasa_alt_tl)||0:0,high:trSrc.length?Number(result.turkiye_piyasa_ust_tl)||0:0,confidence:trSrc.length?(result.turkiye_guven||''): 'Doğrulanmış Türkiye kaynağı yok',method:trSrc.length?(result.turkiye_emsal_ozeti||''):'Türkiye için doğrulanmış kaynak bulunamadı; fiyat yayımlanmadı.',sources:trSrc.join('\n'),globalValue:glSrc.length?Number(result.global_piyasa_degeri_usd)||0:0,globalLow:glSrc.length?Number(result.global_piyasa_alt_usd)||0:0,globalHigh:glSrc.length?Number(result.global_piyasa_ust_usd)||0:0,globalConfidence:glSrc.length?(result.global_guven||''):'Doğrulanmış global kaynak yok',globalMethod:glSrc.length?(result.global_emsal_ozeti||''):'Global pazar için doğrulanmış kaynak bulunamadı; fiyat yayımlanmadı.',globalSources:glSrc.join('\n'),valuationDate:today,valuationStale:false};
+    Object.assign(w,patch);save();closeM('detailModal');openDetail(id);
+    alert('Yeniden araştırma tamamlandı. Türkiye: '+(trSrc.length?'kaynak doğrulandı':'doğrulanmış kaynak yok')+'; Global: '+(glSrc.length?'kaynak doğrulandı':'doğrulanmış kaynak yok')+'. Kaynağı doğrulanmayan pazarın fiyatı 0 bırakıldı.');
+  }catch(e){alert('Yeniden piyasa araştırması tamamlanamadı: '+e.message+'\nMevcut kayıtlı değerler korunmuştur.')}
+  finally{scanInProgress=false;const b=document.getElementById('revalueBtn');if(b){b.disabled=false;b.textContent=oldText}}
+}
 
 function delWatch(id){if(!confirm('Bu saati silmek istediğine emin misin?'))return;
   watches=watches.filter(x=>x.id!=id);save();render();closeM('detailModal');}
