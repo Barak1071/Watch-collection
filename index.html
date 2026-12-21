@@ -440,13 +440,8 @@ YALNIZCA şu JSON nesnesini üret, Markdown ekleme:
 {"marka":"","model":"","referans_no":"","uretim_yili":"","mekanizma":"","kasa":"","kordon":"","turkiye_piyasa_degeri_tl":0,"turkiye_piyasa_alt_tl":0,"turkiye_piyasa_ust_tl":0,"turkiye_guven":"","turkiye_emsal_ozeti":"En fazla 3 kısa emsal; fiyat, tarih, satış/ilan türü, platform, kondisyon","turkiye_kaynaklar":["URL"],"global_piyasa_degeri_usd":0,"global_piyasa_alt_usd":0,"global_piyasa_ust_usd":0,"global_guven":"","global_emsal_ozeti":"En fazla 3 kısa emsal; fiyat, tarih, satış/ilan türü, platform, kondisyon","global_kaynaklar":["URL"],"degerleme_tarihi":"${today}","arasturma":"Kimlik, kondisyon, orijinallik ve değerleme notu"}
 Çıktı kısa ve geçerli JSON olsun. Fiyatları alt-üst aralığın ortasına yakın belirle. Bilinmeyen fiyatları 0, bilinmeyen metinleri boş bırak. Kaynak URL uydurma.`;
   let text=null,researchText='',lastErr=null,groundingSources=[],rateLimited=false,usedModel=null,formatFinishReason='',groundingDebug=[];
-  for(const m of MODELS[prov]){
-    try{
-      let r;
-      if(prov==='gemini'){
-        const parts=[{text:prompt}];
-        photoData.slice(0,3).forEach(d=>parts.push({inlineData:{mimeType:'image/jpeg',data:d.split(',')[1]}}));
-        const watchSchema={
+  // JSON ilk yanıtı bozuk olduğunda onarım aşaması da aynı şemayı kullanır.
+  watchSchema={
           type:'OBJECT',
           properties:{
             marka:{type:'STRING'},model:{type:'STRING'},referans_no:{type:'STRING'},uretim_yili:{type:'STRING'},
@@ -458,7 +453,14 @@ YALNIZCA şu JSON nesnesini üret, Markdown ekleme:
             degerleme_tarihi:{type:'STRING'},arasturma:{type:'STRING'}
           },
           required:['marka','model','referans_no','uretim_yili','mekanizma','kasa','kordon','turkiye_piyasa_degeri_tl','turkiye_piyasa_alt_tl','turkiye_piyasa_ust_tl','turkiye_guven','turkiye_emsal_ozeti','turkiye_kaynaklar','global_piyasa_degeri_usd','global_piyasa_alt_usd','global_piyasa_ust_usd','global_guven','global_emsal_ozeti','global_kaynaklar','degerleme_tarihi','arasturma']
-        };
+        }
+  for(const m of MODELS[prov]){
+    try{
+      let r;
+      if(prov==='gemini'){
+        const parts=[{text:prompt}];
+        photoData.slice(0,3).forEach(d=>parts.push({inlineData:{mimeType:'image/jpeg',data:d.split(',')[1]}}));
+
         r=await scanFetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+encodeURIComponent(key),
           {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:parts}]})});
         let j=await r.json();
