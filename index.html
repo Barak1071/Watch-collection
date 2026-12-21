@@ -238,7 +238,11 @@ function openDetail(id){
     <div class="row"><span class="k">Kasa / Çap</span><span class="v">${esc(w.cs)||'—'}</span></div>
     <div class="row"><span class="k">Kordon</span><span class="v">${esc(w.strap)||'—'}</span></div>
     <div class="row"><span class="k">Alış Fiyatı</span><span class="v">${fmt(w.paid)}</span></div>
+    <div class="row"><span class="k">Referans</span><span class="v">${esc(w.ref)||'—'}</span></div>
     <div class="row"><span class="k">Piyasa Değeri</span><span class="v" style="color:var(--gold)">${fmt(w.value)}</span></div>
+    <div class="row"><span class="k">Tahmini Aralık</span><span class="v">${w.low||w.high?(fmt(w.low)+' – '+fmt(w.high)):'—'}</span></div>
+    <div class="row"><span class="k">Güven / Veri</span><span class="v">${esc(w.confidence)||'—'}</span></div>
+    <div class="row"><span class="k">Kaynaklar</span><span class="v" style="white-space:pre-wrap;word-break:break-word">${esc(w.sources)||'—'}</span></div>
     <div class="row"><span class="k">Notlar</span><span class="v">${esc(w.notes)||'—'}</span></div>
     <button class="btn" onclick="editWatch(${w.id})">Düzenle</button>
     <button class="btn red" onclick="delWatch(${w.id})">Sil</button>`;
