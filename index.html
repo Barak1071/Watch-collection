@@ -121,7 +121,9 @@
     <label>REFERANS / MODEL KODU</label><input id="f_ref" placeholder="Arka kapak veya katalog referansı">
     <label>TAHMİNİ PİYASA DEĞERİ (TL)</label><input id="f_value" type="number" inputmode="numeric">
     <div style="display:flex;gap:8px"><div style="flex:1"><label>ALT FİYAT (TL)</label><input id="f_low" type="number" inputmode="numeric"></div><div style="flex:1"><label>ÜST FİYAT (TL)</label><input id="f_high" type="number" inputmode="numeric"></div></div>
-    <label>TAHMİN GÜVENİ / VERİ TÜRÜ</label><input id="f_conf" placeholder="Örn: Orta — benzer model ilanları">
+    <label>DEĞERLEME TARİHİ</label><input id="f_date" type="date">
+    <label>TAHMİN GÜVENİ / VERİ TÜRÜ</label><input id="f_conf" placeholder="Örn: Orta — son 90 gün emsalleri">
+    <label>FİYAT YÖNTEMİ / EMSAL ÖZETİ</label><textarea id="f_method" placeholder="Satış tarihi, ilan tarihi, para birimi, kondisyon ve emsal ağırlıkları"></textarea>
     <label>ARAŞTIRMA KAYNAKLARI (URL)</label><textarea id="f_sources" placeholder="Bulunan ilan ve kaynak bağlantıları"></textarea>
     <label>NOTLAR</label><textarea id="f_notes" style="font-family:inherit;font-size:15px" placeholder="Nereden alındı, durumu..."></textarea>
     <label>AI BİLGİ KARTI (Hermes'ten gelen JSON)</label>
@@ -191,7 +193,7 @@ document.getElementById('photo2').onchange=e=>handlePhoto(e,'yeni');
 
 function openAdd(){editId=null;photoData=null;
   document.getElementById('addTitle').textContent='Saat Ekle';
-  ['f_brand','f_model','f_year','f_move','f_case','f_strap','f_paid','f_ref','f_value','f_low','f_high','f_conf','f_sources','f_notes','f_ai'].forEach(i=>document.getElementById(i).value='');
+  ['f_brand','f_model','f_year','f_move','f_case','f_strap','f_paid','f_ref','f_value','f_low','f_high','f_date','f_conf','f_method','f_sources','f_notes','f_ai'].forEach(i=>document.getElementById(i).value='');
   const b=document.getElementById('photoBox');b.style.display='none';
   document.getElementById('addModal').classList.add('on');}
 
@@ -205,7 +207,8 @@ function applyAI(){
     if(j.piyasa_degeri!=null&&!document.getElementById('f_value').value) document.getElementById('f_value').value=j.piyasa_degeri;
     if(j.piyasa_alt!=null&&!document.getElementById('f_low').value) document.getElementById('f_low').value=j.piyasa_alt;
     if(j.piyasa_ust!=null&&!document.getElementById('f_high').value) document.getElementById('f_high').value=j.piyasa_ust;
-    set('f_conf',j.guven);
+    set('f_date',j.degerleme_tarihi||new Date().toISOString().slice(0,10));
+    set('f_conf',j.guven); set('f_method',j.emsal_ozeti||j.fiyat_yontemi);
     if(Array.isArray(j.kaynaklar)&&!document.getElementById('f_sources').value) document.getElementById('f_sources').value=j.kaynaklar.join('\n');
     if(j.arasturma&&!document.getElementById('f_notes').value) document.getElementById('f_notes').value=j.arasturma;
     return true;
@@ -217,7 +220,7 @@ function saveWatch(){
   if(!applyAI()&&editId==null){} // AI opsiyonel
   const g=id=>document.getElementById(id).value.trim();
   const w={id:editId||Date.now(),brand:g('f_brand'),model:g('f_model'),year:g('f_year'),
-    move:g('f_move'),cs:g('f_case'),strap:g('f_strap'),paid:g('f_paid'),ref:g('f_ref'),value:g('f_value'),low:g('f_low'),high:g('f_high'),confidence:g('f_conf'),sources:g('f_sources'),notes:g('f_notes'),ai:!!document.getElementById('f_ai').value.trim()};
+    move:g('f_move'),cs:g('f_case'),strap:g('f_strap'),paid:g('f_paid'),ref:g('f_ref'),value:g('f_value'),low:g('f_low'),high:g('f_high'),valuationDate:g('f_date'),confidence:g('f_conf'),method:g('f_method'),sources:g('f_sources'),notes:g('f_notes'),ai:!!document.getElementById('f_ai').value.trim()};
   if(photoData){w.photo=photoData[0]; w.photos=photoData;}
   if(editId){const i=watches.findIndex(x=>x.id==editId); watches[i]={...watches[i],...w};}
   else watches.push(w);
@@ -241,7 +244,9 @@ function openDetail(id){
     <div class="row"><span class="k">Referans</span><span class="v">${esc(w.ref)||'—'}</span></div>
     <div class="row"><span class="k">Piyasa Değeri</span><span class="v" style="color:var(--gold)">${fmt(w.value)}</span></div>
     <div class="row"><span class="k">Tahmini Aralık</span><span class="v">${w.low||w.high?(fmt(w.low)+' – '+fmt(w.high)):'—'}</span></div>
+    <div class="row"><span class="k">Değerleme Tarihi</span><span class="v">${esc(w.valuationDate)||'—'}</span></div>
     <div class="row"><span class="k">Güven / Veri</span><span class="v">${esc(w.confidence)||'—'}</span></div>
+    <div class="row"><span class="k">Emsal Yöntemi</span><span class="v" style="white-space:pre-wrap;word-break:break-word">${esc(w.method)||'—'}</span></div>
     <div class="row"><span class="k">Kaynaklar</span><span class="v" style="white-space:pre-wrap;word-break:break-word">${esc(w.sources)||'—'}</span></div>
     <div class="row"><span class="k">Notlar</span><span class="v">${esc(w.notes)||'—'}</span></div>
     <button class="btn" onclick="editWatch(${w.id})">Düzenle</button>
@@ -255,7 +260,7 @@ function editWatch(id){const w=watches.find(x=>x.id==id);editId=id;photoData=nul
   document.getElementById('f_year').value=w.year;document.getElementById('f_move').value=w.move;
   document.getElementById('f_case').value=w.cs;document.getElementById('f_strap').value=w.strap;
   document.getElementById('f_paid').value=w.paid;document.getElementById('f_ref').value=w.ref||'';document.getElementById('f_value').value=w.value;
-  document.getElementById('f_low').value=w.low||'';document.getElementById('f_high').value=w.high||'';document.getElementById('f_conf').value=w.confidence||'';document.getElementById('f_sources').value=w.sources||'';
+  document.getElementById('f_low').value=w.low||'';document.getElementById('f_high').value=w.high||'';document.getElementById('f_date').value=w.valuationDate||'';document.getElementById('f_conf').value=w.confidence||'';document.getElementById('f_method').value=w.method||'';document.getElementById('f_sources').value=w.sources||'';
   document.getElementById('f_notes').value=w.notes;document.getElementById('f_ai').value='';
   const b=document.getElementById('photoBox');b.src=w.photo;b.style.display='block';
   closeM('detailModal');document.getElementById('addModal').classList.add('on');}
@@ -325,8 +330,22 @@ async function scanWatch(){
   if(!photoData||!photoData.length){alert('Önce fotoğraf ekle');return}
   const btn=document.getElementById('scanBtn'); const old=btn.textContent;
   btn.disabled=true; btn.textContent='⏳ Fotoğraflar taranıyor...';
-  const prompt='Sen deneyimli bir vintage ve koleksiyon saati eksperisin. Kadran yazısı/logosu, kasa formu, indeksler, ibreler, takvim, alt kadranlar ve görülebilen kapak/mekanizma işaretlerini ayrı ayrı incele. Fotoğraftan kanıtlanamayan marka/model/referans/yıl/kalibreyi kesinmiş gibi yazma; benzer modelleri birbirine karıştırma. Birden fazla fotoğrafı birlikte değerlendir. Önce marka + model + referans ile güncel aktif ilanları web üzerinden ara; aynı referans ve varyantı önceliklendir. Benzer modelleri ayrı belirt, kondisyon ve orijinallik farklarını hesaba kat. İlan fiyatını gerçekleşmiş satış fiyatı diye sunma. İlan bulunamazsa bunu açıkça söyle ve marka segmenti, dönem, mekanizma, kasa malzemesi, nadirlik, orijinallik ve karşılaştırılabilir modellerin bilgisiyle temkinli bir TL tahmin aralığı üret. Kur uydurma. SADECE şu JSON ile yanıt ver: {"marka":"","model":"","referans_no":"","uretim_yili":"","mekanizma":"","kasa":"","kordon":"","piyasa_degeri":0,"piyasa_alt":0,"piyasa_ust":0,"guven":"Düşük/Orta/Yüksek — gerekçe","arasturma":"Kimlik, kondisyon/orijinallik uyarısı, bulunan ilan özeti veya teknik tahmin gerekçesi. İlan ve satış fiyatı ayrımı.","kaynaklar":["https://..."]}. piyasa_degeri aralığın ortasına yakın olsun. Kaynak yoksa kaynaklar boş dizi olsun; URL uydurma. Fotoğraftan saatin çalıştığını, servis gördüğünü veya parçaların orijinal olduğunu varsayma.';
+  const today=new Date().toISOString().slice(0,10);
+  const prompt=`BUGÜNÜN TARİHİ: ${today}. Sen deneyimli vintage saat eksperi ve piyasa analistisin. Görseldeki saati kadran yazısı/logosu, kasa formu, indeksler, ibreler, takvim, alt kadranlar ve görülebilen kapak/mekanizma işaretlerinden tanımla. Kanıtlanamayan referans, yıl veya kalibreyi kesin yazma; farklı Glorious varyantlarını birbirine karıştırma.
+
+PİYASA DEĞERLEMESİNDE TARİH ZORUNLUDUR:
+1) Her emsal için mutlaka kaynak URL'si, para birimi, fiyat, satış tarihi (satılmışsa) veya ilan tarihi (aktifse), satış/aktif ilan/açık artırma tahmini türü, model/referans ve kondisyon bilgisini bul. Tarihi doğrulanamayan emsali güncel fiyat hesabına katma.
+2) Satılmış kayıtları aktif ilanlardan ayrı değerlendir. Aktif ilan fiyatı gerçekleşmiş satış fiyatı değildir; açık artırma tahmini de satış değildir.
+3) Zaman ağırlığı: son 30 gün çok yüksek; 31-90 gün yüksek; 91-180 gün orta; 181-365 gün düşük; 365 günden eski kayıtlar güncel fiyat hesabında kullanılmaz, yalnızca tarihsel bağlam olabilir. Eski TL fiyatlarını bugünün TL fiyatı gibi kullanma. Yabancı para emsalini bugünün doğrulanmış kuruyla TL'ye çevir; kur ve tarih doğrulanamıyorsa TL karşılığını uydurma.
+4) Önce birebir model ve referansı, sonra aynı mekanizma/kasa ve yakın varyantları ara. Farklı kondisyon, kaplama/çelik kasa, kadran, orijinallik ve servis durumunu fiyat düzeltmesinde hesaba kat. Tek bir eski satışa dayanarak değer belirleme.
+5) Güncel tarihli yeterli emsal yoksa bunu açıkça söyle. O zaman teknik özelliklere dayalı tahmin aralığı ver, güven seviyesini Düşük olarak işaretle ve bunu gerçekleşmiş satış verisi gibi sunma. Sırf model ismi benziyor diye fiyat kopyalama. Kaynak/tarih uydurma.
+6) Tahminin Türkiye'deki bugünkü TL piyasa karşılığını hedeflesin. İlanların ülkesini ve alıcı/satıcı piyasasını not et. Fiyatı kesin tek rakam yerine alt-üst aralıkla ver.
+
+SADECE şu JSON yapısında Türkçe yanıt ver:
+{"marka":"","model":"","referans_no":"","uretim_yili":"","mekanizma":"","kasa":"","kordon":"","piyasa_degeri":0,"piyasa_alt":0,"piyasa_ust":0,"degerleme_tarihi":"${today}","guven":"Düşük/Orta/Yüksek — gerekçe","fiyat_yontemi":"Satış/aktif ilan/teknik tahmin ayrımı ve güncel kur kullanıldıysa kaynağı","emsal_ozeti":"Her emsal ayrı satır: fiyat + para birimi + satış/ilan tarihi + platform + model/ref + kondisyon + bu emsale verilen ağırlık. Tarihsiz kayıtları dışarıda bırak.","arasturma":"Kimlik tespiti, kondisyon/orijinallik uyarıları ve değerleme gerekçesi.","kaynaklar":["https://..."]}.
+piyasa_degeri alt ve üst aralığın ortasına yakın olsun. Kaynak yoksa boş dizi kullan. Emin değilsen kesin rakam verme; eski fiyatı güncelmiş gibi kullanmaktansa düşük güvenli teknik tahmin yap.`;
   const prov=providerOf(key);
+  if(prov!=='gemini'){} // Groq/Mistral/HF için aşağıda web araması varmış gibi kaynak veya tarih uydurulmasına promptta izin verilmez.
   let text=null,lastErr=null,groundingSources=[];
   for(const m of MODELS[prov]){
     try{
