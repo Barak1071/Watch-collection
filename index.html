@@ -400,7 +400,7 @@ piyasa_degeri alt ve üst aralığın ortasına yakın olsun. Kaynak yoksa boş 
         photoData.slice(0,3).forEach(d=>content.push({type:'image_url',image_url:{url:d}}));
         r=await scanFetch(api,{method:'POST',
           headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
-          body:JSON.stringify({model:m,messages:[{role:'user',content:content}]})});
+          body:JSON.stringify({model:m,messages:[{role:'user',content:content}],...(prov==='groq'?{max_tokens:350}:{})})});
         const j=await r.json();
         if(!r.ok){
           lastErr=(j.error&&j.error.message)||(j.detail)||('HTTP '+r.status);
