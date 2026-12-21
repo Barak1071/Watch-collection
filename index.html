@@ -222,7 +222,7 @@ function handlePhoto(e, mode){
 document.getElementById('photo').onchange=e=>handlePhoto(e,'ekle');
 document.getElementById('photo2').onchange=e=>handlePhoto(e,'yeni');
 
-function openAdd(){editId=null;photoData=null;photoSetScanned=false;document.getElementById('editRevalueBtn').style.display='none';
+function openAdd(){editId=null;photoData=null;photoSetScanned=false;document.getElementById('editRevalueBtn').style.display='block';
   document.getElementById('photo').value='';document.getElementById('photo2').value='';
   document.getElementById('addTitle').textContent='Saat Ekle';
   ['f_brand','f_model','f_year','f_move','f_case','f_strap','f_paid','f_ref','f_value','f_low','f_high','f_global_value','f_global_low','f_global_high','f_global_conf','f_global_method','f_global_sources','f_date','f_conf','f_method','f_sources','f_notes','f_ai'].forEach(i=>document.getElementById(i).value='');
@@ -266,6 +266,7 @@ function saveWatch(){
     watches[i]={...old,...w,...(identityChanged?{valuationStale:true}:{})};
   }else watches.push(w);
   save();render();closeM('addModal');
+  return w.id;
 }
 
 function openDetail(id){
@@ -366,9 +367,8 @@ async function researchEditedWatch(id){
 }
 
 function saveEditsAndResearch(){
-  const id=editId;
+  const id=saveWatch();
   if(!id)return;
-  saveWatch();
   researchEditedWatch(id);
 }
 
