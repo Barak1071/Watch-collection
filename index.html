@@ -463,33 +463,35 @@ YALNIZCA şu JSON nesnesini üret, Markdown ekleme:
   try{
     const result=JSON.parse(text);
     // Yalnızca Google'ın gerçek grounding metadata'sından gelen URL'leri kaynak kabul et.
-    const verifiedSources=prov==='gemini'?[...new Set(groundingSources)]:[];
-    result.global_kaynaklar=verifiedSources;
-    result.turkiye_kaynaklar=verifiedSources;
-    result.kaynaklar=verifiedSources;
-    // Eski JSON formatlarıyla geriye dönük uyumluluk: eski piyasa_* alanları Türkiye TL kabul edilir.
+    const grounding=[...new Set(prov==='gemini'?groundingSources:[])];
+    // Modelin her pazar için verdiği URL'leri yalnızca Google grounding sonuçlarında da varsa kabul et.
+    const verifiedGlobal=(Array.isArray(result.global_kaynaklar)?result.global_kaynaklar:[]).filter(u=>grounding.includes(u));
+    const verifiedTurkey=(Array.isArray(result.turkiye_kaynaklar)?result.turkiye_kaynaklar:[]).filter(u=>grounding.includes(u));
+    result.global_kaynaklar=verifiedGlobal;
+    result.turkiye_kaynaklar=verifiedTurkey;
+    result.kaynaklar=[...new Set([...verifiedGlobal,...verifiedTurkey])];
+    // Eski kartlarda piyasa_* alanları Türkiye TL olarak yorumlanır.
     if(result.turkiye_piyasa_degeri_tl==null)result.turkiye_piyasa_degeri_tl=result.piyasa_degeri||0;
     if(result.turkiye_piyasa_alt_tl==null)result.turkiye_piyasa_alt_tl=result.piyasa_alt||0;
     if(result.turkiye_piyasa_ust_tl==null)result.turkiye_piyasa_ust_tl=result.piyasa_ust||0;
-    if(prov!=='gemini'||!verifiedSources.length){
-      // Gerçek web araması ve doğrulanmış kaynak olmadan iki pazarda da fiyat yayımlama.
+    if(!verifiedTurkey.length){
       result.turkiye_piyasa_degeri_tl=0;result.turkiye_piyasa_alt_tl=0;result.turkiye_piyasa_ust_tl=0;
+      result.turkiye_guven='Değerleme yapılmadı — doğrulanmış Türkiye kaynağı yok';
+      result.turkiye_emsal_ozeti='Türkiye için doğrulanmış emsal URL bulunamadı; fiyat üretilmedi.';
+    }
+    if(!verifiedGlobal.length){
       result.global_piyasa_degeri_usd=0;result.global_piyasa_alt_usd=0;result.global_piyasa_ust_usd=0;
-      result.piyasa_degeri=0;result.piyasa_alt=0;result.piyasa_ust=0;
-      result.turkiye_guven='Değerleme yapılmadı — doğrulanmış Türkiye emsali yok';
-      result.global_guven='Değerleme yapılmadı — doğrulanmış global emsal yok';
-      result.turkiye_emsal_ozeti='Doğrulanmış tarihli yerel satış/ilan emsali yok.';
-      result.global_emsal_ozeti='Doğrulanmış tarihli uluslararası satış/ilan emsali yok.';
-      result.guven='İki pazar için de canlı araştırma gerekli';
-      result.fiyat_yontemi='Groq/Mistral/HF canlı web araştırması yapmıyor. Google Search destekli Gemini taraması gerekli.';
-      result.arasturma=(result.arasturma||'')+' İki piyasa için doğrulanmış emsal bulunmadığından fiyatlar boş bırakıldı.';
-    } else {
-      // Yeni alanların eski kayıtlarla uyumlu olması için TL alanlarını mevcut alanlara da yaz.
-      result.piyasa_degeri=result.turkiye_piyasa_degeri_tl;
-      result.piyasa_alt=result.turkiye_piyasa_alt_tl;
-      result.piyasa_ust=result.turkiye_piyasa_ust_tl;
-      result.guven='Türkiye: '+(result.turkiye_guven||'Belirtilmedi')+' | Global: '+(result.global_guven||'Belirtilmedi');
-      result.emsal_ozeti='TÜRKİYE: '+(result.turkiye_emsal_ozeti||'—')+' | GLOBAL: '+(result.global_emsal_ozeti||'—');
+      result.global_guven='Değerleme yapılmadı — doğrulanmış global kaynak yok';
+      result.global_emsal_ozeti='Global pazar için doğrulanmış emsal URL bulunamadı; fiyat üretilmedi.';
+    }
+    result.piyasa_degeri=result.turkiye_piyasa_degeri_tl;
+    result.piyasa_alt=result.turkiye_piyasa_alt_tl;
+    result.piyasa_ust=result.turkiye_piyasa_ust_tl;
+    result.guven='Türkiye: '+(result.turkiye_guven||'Belirtilmedi')+' | Global: '+(result.global_guven||'Belirtilmedi');
+    result.emsal_ozeti='TÜRKİYE: '+(result.turkiye_emsal_ozeti||'—')+' | GLOBAL: '+(result.global_emsal_ozeti||'—');
+    if(!verifiedTurkey.length&&!verifiedGlobal.length){
+      result.fiyat_yontemi='İki pazar için de doğrulanmış Google Search kaynağı bulunamadı; fiyatlar boş bırakıldı.';
+      result.arasturma=(result.arasturma||'')+' Her iki pazar için de doğrulanmış kaynak bulunamadığından fiyat yayımlanmadı.';
     }
     document.getElementById('f_ai').value=JSON.stringify(result);
     applyAI();
