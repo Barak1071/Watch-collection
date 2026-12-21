@@ -172,36 +172,49 @@ function render(){
 }
 
 function handlePhoto(e, mode){
-  const files=[...e.target.files].slice(0,8); if(!files.length)return;
+  const files=[...e.target.files].slice(0,8);
+  e.target.value='';
+  if(!files.length)return;
+  // Önceki saat tarandıysa kameradan gelen ilk yeni fotoğraf yeni saat içindir.
+  // Aynı saat için tarama öncesinde çekilen ek kamera açıları ise listeye eklenmeye devam eder.
+  const replacePrevious=mode==='yeni'||(mode==='ekle'&&photoSetScanned);
+  if(replacePrevious){
+    clearScanFields();
+    ['f_paid','f_notes'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+    photoData=[];
+    photoSetScanned=false;
+    const box=document.getElementById('photoBox');box.removeAttribute('src');box.style.display='none';
+  }
   const out=new Array(files.length); let done=0;
   files.forEach((f,i)=>{
-    const r=new FileReader();
-    r.onload=ev=>{
+    const reader=new FileReader();
+    reader.onload=ev=>{
       const img=new Image();
       img.onload=()=>{
-        // sıkıştır: en uzun kenar 1200px, JPEG %82 (depo kotasını korur)
-        const s=Math.min(1,1200/Math.max(img.width,img.height));
-        const c=document.createElement('canvas');
-        c.width=Math.round(img.width*s); c.height=Math.round(img.height*s);
-        c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-        out[i]=c.toDataURL('image/jpeg',0.82);
+        // Sıkıştır: en uzun kenar 1200px, JPEG %82.
+        const scale=Math.min(1,1200/Math.max(img.width,img.height));
+        const canvas=document.createElement('canvas');
+        canvas.width=Math.round(img.width*scale); canvas.height=Math.round(img.height*scale);
+        canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+        out[i]=canvas.toDataURL('image/jpeg',0.82);
         if(++done===files.length){
-          // kamera: üzerine ekle / galeri: tamamını değiştir
-          photoData = mode==='ekle' ? (photoData||[]).concat(out) : out;
-          const b=document.getElementById('photoBox'); b.src=photoData[0]; b.style.display='block';
-          // galeriden seçim tamamlandıysa ve anahtar varsa: otomatik tara
-          if(mode==='yeni' && (localStorage.getItem('gemini_key')||SITE_KEY)){scanWatch()}
+          photoData=replacePrevious?out:(photoData||[]).concat(out);
+          const box=document.getElementById('photoBox');
+          box.src=photoData[0];box.style.display='block';
+          // Galeriden yeni seçim tamamlandıysa ve anahtar varsa otomatik tara.
+          if(mode==='yeni'&&(localStorage.getItem('gemini_key')||SITE_KEY))scanWatch();
         }
       };
       img.src=ev.target.result;
     };
-    r.readAsDataURL(f);
+    reader.readAsDataURL(f);
   });
 }
 document.getElementById('photo').onchange=e=>handlePhoto(e,'ekle');
 document.getElementById('photo2').onchange=e=>handlePhoto(e,'yeni');
 
-function openAdd(){editId=null;photoData=null;
+function openAdd(){editId=null;photoData=null;photoSetScanned=false;
+  document.getElementById('photo').value='';document.getElementById('photo2').value='';
   document.getElementById('addTitle').textContent='Saat Ekle';
   ['f_brand','f_model','f_year','f_move','f_case','f_strap','f_paid','f_ref','f_value','f_low','f_high','f_global_value','f_global_low','f_global_high','f_global_conf','f_global_method','f_global_sources','f_date','f_conf','f_method','f_sources','f_notes','f_ai'].forEach(i=>document.getElementById(i).value='');
   const b=document.getElementById('photoBox');b.style.display='none';
@@ -348,6 +361,7 @@ async function saveKey(){
 }
 
 let scanInProgress=false;
+let photoSetScanned=false;
 function clearScanFields(){
   ['f_brand','f_model','f_year','f_move','f_case','f_strap','f_ref','f_value','f_low','f_high','f_global_value','f_global_low','f_global_high','f_global_conf','f_global_method','f_global_sources','f_date','f_conf','f_method','f_sources','f_ai'].forEach(id=>{
     const el=document.getElementById(id); if(el)el.value='';
@@ -370,6 +384,7 @@ async function scanWatch(){
   if(!photoData||!photoData.length){alert('Önce fotoğraf ekle');return}
   const btn=document.getElementById('scanBtn'); const old=btn.textContent;
   scanInProgress=true;
+  photoSetScanned=true;
   // Yeni fotoğraf taraması önceki AI sonucunu tamamen sıfırlar; eski alanlar yeni sonucu engellemez.
   clearScanFields();
   btn.disabled=true; btn.textContent='⏳ Fotoğraflar taranıyor...';
@@ -492,333 +507,6 @@ YALNIZCA şu JSON nesnesini üret, Markdown ekleme:
     if(!verifiedTurkey.length&&!verifiedGlobal.length){
       result.fiyat_yontemi='İki pazar için de doğrulanmış Google Search kaynağı bulunamadı; fiyatlar boş bırakıldı.';
       result.arasturma=(result.arasturma||'')+' Her iki pazar için de doğrulanmış kaynak bulunamadığından fiyat yayımlanmadı.';
-    }
-    document.getElementById('f_ai').value=JSON.stringify(result);
-    applyAI();
-    alert('✓ Bilgiler otomatik dolduruldu. Kontrol edip düzeltmek istersen alanları değiştirebilirsin.');
-  }catch(e){
-    document.getElementById('f_ai').value=text;
-    alert('Yanıt JSON formatında değildi; metin AI kartı alanına yazıldı, alanları elle doldurabilirsin.');
-  }
-}
-
-function exportJSON(){const b=new Blob([JSON.stringify(watches)],{type:'application/json'});
-  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='saat_koleksiyonu_yedek.json';a.click();}
-function importJSON(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();
-  r.onload=e=>{try{const j=JSON.parse(e.target.result);if(!Array.isArray(j))throw 0;
-    watches=j;save();render();alert(j.length+' saat geri yüklendi');}catch(_){alert('Geçersiz yedek dosyası')}};
-  r.readAsText(f);}
-
-render();
-</script>
-</body>
-</html>
-+Number(n).toLocaleString('en-US',{maximumFractionDigits:0})):'—'}
-function save(){localStorage.setItem(DB,JSON.stringify(watches))}
-function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
-
-function render(){
-  const g=document.getElementById('grid');
-  g.innerHTML=watches.map(w=>`
-    <div class="card" onclick="openDetail(${w.id})">
-      <img src="${w.photo}" alt="">
-      <div class="cinfo">
-        <div class="cbrand">${esc(w.brand)}${w.ai?' <span class="aiBadge">AI</span>':''}</div>
-        <div class="cmodel">${esc(w.model)}</div>
-        <div class="cyear">${esc(w.year)}</div>
-      </div>
-    </div>`).join('');
-  document.getElementById('empty').style.display=watches.length?'none':'block';
-  document.getElementById('sCount').textContent=watches.length;
-  document.getElementById('sValue').textContent=fmt(watches.reduce((s,w)=>s+(+w.value||0),0));
-  document.getElementById('sPaid').textContent=fmt(watches.reduce((s,w)=>s+(+w.paid||0),0));
-}
-
-function handlePhoto(e, mode){
-  const files=[...e.target.files].slice(0,8); if(!files.length)return;
-  const out=new Array(files.length); let done=0;
-  files.forEach((f,i)=>{
-    const r=new FileReader();
-    r.onload=ev=>{
-      const img=new Image();
-      img.onload=()=>{
-        // sıkıştır: en uzun kenar 1200px, JPEG %82 (depo kotasını korur)
-        const s=Math.min(1,1200/Math.max(img.width,img.height));
-        const c=document.createElement('canvas');
-        c.width=Math.round(img.width*s); c.height=Math.round(img.height*s);
-        c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-        out[i]=c.toDataURL('image/jpeg',0.82);
-        if(++done===files.length){
-          // kamera: üzerine ekle / galeri: tamamını değiştir
-          photoData = mode==='ekle' ? (photoData||[]).concat(out) : out;
-          const b=document.getElementById('photoBox'); b.src=photoData[0]; b.style.display='block';
-          // galeriden seçim tamamlandıysa ve anahtar varsa: otomatik tara
-          if(mode==='yeni' && (localStorage.getItem('gemini_key')||SITE_KEY)){scanWatch()}
-        }
-      };
-      img.src=ev.target.result;
-    };
-    r.readAsDataURL(f);
-  });
-}
-document.getElementById('photo').onchange=e=>handlePhoto(e,'ekle');
-document.getElementById('photo2').onchange=e=>handlePhoto(e,'yeni');
-
-function openAdd(){editId=null;photoData=null;
-  document.getElementById('addTitle').textContent='Saat Ekle';
-  ['f_brand','f_model','f_year','f_move','f_case','f_strap','f_paid','f_ref','f_value','f_low','f_high','f_date','f_conf','f_method','f_sources','f_notes','f_ai'].forEach(i=>document.getElementById(i).value='');
-  const b=document.getElementById('photoBox');b.style.display='none';
-  document.getElementById('addModal').classList.add('on');}
-
-function applyAI(){
-  const t=document.getElementById('f_ai').value.trim(); if(!t)return false;
-  try{
-    const j=JSON.parse(t);
-    const set=(id,v)=>{const el=document.getElementById(id); if(v!=null&&el&&!el.value) el.value=v};
-    set('f_brand',j.marka); set('f_model',j.model); set('f_year',j.uretim_yili||j.yil);
-    set('f_move',j.mekanizma); set('f_case',j.kasa); set('f_strap',j.kordon); set('f_ref',j.referans_no);
-    if(j.piyasa_degeri!=null&&!document.getElementById('f_value').value) document.getElementById('f_value').value=j.piyasa_degeri;
-    if(j.piyasa_alt!=null&&!document.getElementById('f_low').value) document.getElementById('f_low').value=j.piyasa_alt;
-    if(j.piyasa_ust!=null&&!document.getElementById('f_high').value) document.getElementById('f_high').value=j.piyasa_ust;
-    set('f_date',j.degerleme_tarihi||new Date().toISOString().slice(0,10));
-    set('f_conf',j.guven); set('f_method',j.emsal_ozeti||j.fiyat_yontemi);
-    if(Array.isArray(j.kaynaklar)&&!document.getElementById('f_sources').value) document.getElementById('f_sources').value=j.kaynaklar.join('\n');
-    if(j.arasturma&&!document.getElementById('f_notes').value) document.getElementById('f_notes').value=j.arasturma;
-    return true;
-  }catch(e){alert('JSON okunamadı: '+e.message);return false}
-}
-
-function saveWatch(){
-  if(!photoData&&!editId){alert('Önce fotoğraf ekle');return}
-  if(!applyAI()&&editId==null){} // AI opsiyonel
-  const g=id=>document.getElementById(id).value.trim();
-  const w={id:editId||Date.now(),brand:g('f_brand'),model:g('f_model'),year:g('f_year'),
-    move:g('f_move'),cs:g('f_case'),strap:g('f_strap'),paid:g('f_paid'),ref:g('f_ref'),value:g('f_value'),low:g('f_low'),high:g('f_high'),valuationDate:g('f_date'),confidence:g('f_conf'),method:g('f_method'),sources:g('f_sources'),notes:g('f_notes'),ai:!!document.getElementById('f_ai').value.trim()};
-  if(photoData){w.photo=photoData[0]; w.photos=photoData;}
-  if(editId){const i=watches.findIndex(x=>x.id==editId); watches[i]={...watches[i],...w};}
-  else watches.push(w);
-  save();render();closeM('addModal');
-}
-
-function openDetail(id){
-  const w=watches.find(x=>x.id==id);
-  const plist=(w.photos&&w.photos.length?w.photos:[w.photo]).filter(Boolean);
-  const thumbs=plist.length>1?`<div class="thumbs">${plist.map((p,i)=>`<img class="th${i===0?' on':''}" src="${p}" onclick="swapHero(this)">`).join('')}</div>`:'';
-  document.getElementById('detailSheet').innerHTML=`
-    <button class="close" onclick="closeM('detailModal')">✕</button>
-    <img class="hero" id="heroImg" src="${w.photo}">
-    ${thumbs}
-    <h2>${esc(w.brand)} ${esc(w.model)} ${w.ai?'<span class="aiBadge">AI</span>':''}</h2>
-    <div class="row"><span class="k">Üretim Yılı</span><span class="v">${esc(w.year)||'—'}</span></div>
-    <div class="row"><span class="k">Mekanizma</span><span class="v">${esc(w.move)||'—'}</span></div>
-    <div class="row"><span class="k">Kasa / Çap</span><span class="v">${esc(w.cs)||'—'}</span></div>
-    <div class="row"><span class="k">Kordon</span><span class="v">${esc(w.strap)||'—'}</span></div>
-    <div class="row"><span class="k">Alış Fiyatı</span><span class="v">${fmt(w.paid)}</span></div>
-    <div class="row"><span class="k">Referans</span><span class="v">${esc(w.ref)||'—'}</span></div>
-    <div class="row"><span class="k">Piyasa Değeri</span><span class="v" style="color:var(--gold)">${fmt(w.value)}</span></div>
-    <div class="row"><span class="k">Tahmini Aralık</span><span class="v">${w.low||w.high?(fmt(w.low)+' – '+fmt(w.high)):'—'}</span></div>
-    <div class="row"><span class="k">Değerleme Tarihi</span><span class="v">${esc(w.valuationDate)||'—'}</span></div>
-    <div class="row"><span class="k">Güven / Veri</span><span class="v">${esc(w.confidence)||'—'}</span></div>
-    <div class="row"><span class="k">Emsal Yöntemi</span><span class="v" style="white-space:pre-wrap;word-break:break-word">${esc(w.method)||'—'}</span></div>
-    <div class="row"><span class="k">Kaynaklar</span><span class="v" style="white-space:pre-wrap;word-break:break-word">${esc(w.sources)||'—'}</span></div>
-    <div class="row"><span class="k">Notlar</span><span class="v">${esc(w.notes)||'—'}</span></div>
-    <button class="btn" onclick="editWatch(${w.id})">Düzenle</button>
-    <button class="btn red" onclick="delWatch(${w.id})">Sil</button>`;
-  document.getElementById('detailModal').classList.add('on');
-}
-
-function editWatch(id){const w=watches.find(x=>x.id==id);editId=id;photoData=null;
-  document.getElementById('addTitle').textContent='Düzenle';
-  document.getElementById('f_brand').value=w.brand;document.getElementById('f_model').value=w.model;
-  document.getElementById('f_year').value=w.year;document.getElementById('f_move').value=w.move;
-  document.getElementById('f_case').value=w.cs;document.getElementById('f_strap').value=w.strap;
-  document.getElementById('f_paid').value=w.paid;document.getElementById('f_ref').value=w.ref||'';document.getElementById('f_value').value=w.value;
-  document.getElementById('f_low').value=w.low||'';document.getElementById('f_high').value=w.high||'';document.getElementById('f_date').value=w.valuationDate||'';document.getElementById('f_conf').value=w.confidence||'';document.getElementById('f_method').value=w.method||'';document.getElementById('f_sources').value=w.sources||'';
-  document.getElementById('f_notes').value=w.notes;document.getElementById('f_ai').value='';
-  const b=document.getElementById('photoBox');b.src=w.photo;b.style.display='block';
-  closeM('detailModal');document.getElementById('addModal').classList.add('on');}
-
-function delWatch(id){if(!confirm('Bu saati silmek istediğine emin misin?'))return;
-  watches=watches.filter(x=>x.id!=id);save();render();closeM('detailModal');}
-
-function swapHero(el){
-  document.getElementById('heroImg').src=el.src;
-  document.querySelectorAll('.thumbs .th').forEach(t=>t.classList.remove('on'));
-  el.classList.add('on');
-}
-
-function closeM(id){document.getElementById(id).classList.remove('on')}
-
-const MODELS={
-  gemini:['gemini-2.5-flash','gemini-2.0-flash'],
-  groq:['qwen/qwen3.8-27b'],
-  mistral:['pixtral-12b-2409','mistral-small-latest'],
-  hf:['Qwen/Qwen3-VL-8B-Instruct','Qwen/Qwen2.5-VL-72B-Instruct','meta-llama/Llama-4-Scout-17B-16E-Instruct']
-};
-function providerOf(key){
-  // Google AI Studio anahtarları eski AIza ve yeni AQ. biçimlerinde olabilir.
-  if(key.startsWith('AIza')||key.startsWith('AQ.'))return 'gemini';
-  if(key.startsWith('gsk_'))return 'groq';
-  if(key.startsWith('hf_'))return 'hf';
-  return 'mistral';
-}
-
-function openSettings(){
-  document.getElementById('f_key').value=localStorage.getItem('gemini_key')||'';
-  document.getElementById('setModal').classList.add('on');
-  updateKeyLabel();
-}
-function updateKeyLabel(){
-  const k=document.getElementById('f_key').value.trim();
-  const p=k?providerOf(k):'gemini';
-  const names={gemini:'GOOGLE GEMINI API ANAHTARI',groq:'GROQ API ANAHTARI',mistral:'MISTRAL API ANAHTARI',hf:'HUGGING FACE TOKEN'};
-  document.getElementById('keyLabel').textContent=names[p]||'API ANAHTARI';
-}
-document.getElementById('f_key').addEventListener('input',updateKeyLabel);
-async function saveKey(){
-  const k=document.getElementById('f_key').value.trim();
-  if(!k){localStorage.removeItem('gemini_key');closeM('setModal');return}
-  const p=providerOf(k), btn=document.querySelector('#setModal .btn'), old=btn.textContent;
-  btn.disabled=true;btn.textContent='Bağlantı test ediliyor...';
-  try{
-    let url,headers={};
-    if(p==='gemini') url='https://generativelanguage.googleapis.com/v1beta/models?key='+encodeURIComponent(k);
-    else if(p==='groq'){url='https://api.groq.com/openai/v1/models';headers.Authorization='Bearer '+k;}
-    else if(p==='mistral'){url='https://api.mistral.ai/v1/models';headers.Authorization='Bearer '+k;}
-    else throw new Error('Hugging Face anahtarları için bu sürümde otomatik bağlantı testi desteklenmiyor. Gemini veya Groq anahtarı kullan.');
-    const r=await fetch(url,{headers});
-    const body=await r.json().catch(()=>({}));
-    if(!r.ok) throw new Error((body.error&&body.error.message)||body.message||('HTTP '+r.status));
-    localStorage.setItem('gemini_key',k);
-    closeM('setModal');
-    alert('✓ API anahtarı doğrulandı. '+p.toUpperCase()+' bağlantısı hazır.');
-  }catch(e){
-    alert('API anahtarı doğrulanamadı: '+e.message+'\n\nAnahtarın doğru sağlayıcıdan oluşturulduğunu ve API erişiminin açık olduğunu kontrol et.');
-  }finally{btn.disabled=false;btn.textContent=old}
-}
-
-let scanInProgress=false;
-function clearScanFields(){
-  ['f_brand','f_model','f_year','f_move','f_case','f_strap','f_ref','f_value','f_low','f_high','f_date','f_conf','f_method','f_sources','f_ai'].forEach(id=>{
-    const el=document.getElementById(id); if(el)el.value='';
-  });
-}
-async function scanFetch(url,options){
-  // 429 kota yanıtı yeniden denenmez: aynı kota hatasını çoğaltıp diğer modellere yayma.
-  // Yalnızca geçici sunucu hatalarında tek bir kontrollü tekrar yap.
-  let response=await fetch(url,options);
-  if(response.status>=500){
-    await new Promise(resolve=>setTimeout(resolve,1500));
-    response=await fetch(url,options);
-  }
-  return response;
-}
-async function scanWatch(){
-  if(scanInProgress)return;
-  let key=localStorage.getItem('gemini_key')||SITE_KEY;
-  if(!key){alert('AI taraması için anahtar gerekli. Ayarlardan kendi ücretsiz Groq anahtarını girebilirsin (console.groq.com — kart istemez).');openSettings();return}
-  if(!photoData||!photoData.length){alert('Önce fotoğraf ekle');return}
-  const btn=document.getElementById('scanBtn'); const old=btn.textContent;
-  scanInProgress=true;
-  // Yeni fotoğraf taraması önceki AI sonucunu tamamen sıfırlar; eski alanlar yeni sonucu engellemez.
-  clearScanFields();
-  btn.disabled=true; btn.textContent='⏳ Fotoğraflar taranıyor...';
-  const today=new Date().toISOString().slice(0,10);
-  const prov=providerOf(key);
-  const marketInstruction=prov==='gemini'
-    ? 'Google Search aracını kullanarak kaynak sayfalarını gerçekten açıp tarihleri doğrula. Arama sonucu tarihi veya sayfa tarihi bulunmayan kayıtları güncel emsal sayma.'
-    : 'Bu sağlayıcıda web araması kullanılamıyor. Gerçek ilan/satış araştırması yapmış gibi davranma; kaynak URL, satış tarihi, kur veya fiyat uydurma. Sadece fotoğraf ve teknik özelliklere dayalı düşük güvenli tahmin üret.';
-  const prompt=prov==='groq'
-    ? `Sen vintage saat tanımlama uzmanısın. Fotoğrafta gerçekten görülen yazı/logo, kadran düzeni, kasa, indeks ve ibreleri dikkatle incele. Marka/modeli tahmin ederek uydurma; emin değilsen model alanına "Belirsiz" yaz. Benzer isimli modelleri karıştırma. Referans ve üretim yılını yalnızca görsel kanıt varsa belirt. Saatin üzerinde okunabilen marka/model yazısını önceliklendir. Fiyatı yalnızca çok temkinli teknik tahmin olarak ver; canlı web araştırması yaptığını veya satış emsali bulduğunu iddia etme. Bugünün tarihi ${today}. Sadece aşağıdaki JSON nesnesini üret; tüm alanları doldur, bilinmeyen metinleri boş bırak, bilinmeyen fiyatları 0 yap. Metinleri kısa tut ve JSON'u eksiksiz kapat:
-{"marka":"","model":"","referans_no":"","uretim_yili":"","mekanizma":"","kasa":"","kordon":"","piyasa_degeri":0,"piyasa_alt":0,"piyasa_ust":0,"degerleme_tarihi":"${today}","guven":"Düşük — yalnızca görsel tahmin","fiyat_yontemi":"Teknik tahmin; canlı emsal araştırması yok","emsal_ozeti":"Doğrulanmış emsal yok","arasturma":"Görseldeki kanıtları ve belirsizlikleri kısaca belirt","kaynaklar":[]}`
-    : `BUGÜNÜN TARİHİ: ${today}. ${marketInstruction} Sen deneyimli vintage saat eksperi ve piyasa analistisin. Görseldeki saati kadran yazısı/logosu, kasa formu, indeksler, ibreler, takvim, alt kadranlar ve görülebilen kapak/mekanizma işaretlerinden tanımla. Kanıtlanamayan referans, yıl veya kalibreyi kesin yazma; farklı Glorious varyantlarını birbirine karıştırma.
-
-PİYASA DEĞERLEMESİNDE TARİH ZORUNLUDUR:
-1) Her emsal için mutlaka kaynak URL'si, para birimi, fiyat, satış tarihi (satılmışsa) veya ilan tarihi (aktifse), satış/aktif ilan/açık artırma tahmini türü, model/referans ve kondisyon bilgisini bul. Tarihi doğrulanamayan emsali güncel fiyat hesabına katma.
-2) Satılmış kayıtları aktif ilanlardan ayrı değerlendir. Aktif ilan fiyatı gerçekleşmiş satış fiyatı değildir; açık artırma tahmini de satış değildir.
-3) Zaman ağırlığı: son 30 gün çok yüksek; 31-90 gün yüksek; 91-180 gün orta; 181-365 gün düşük; 365 günden eski kayıtlar güncel fiyat hesabında kullanılmaz, yalnızca tarihsel bağlam olabilir. Eski TL fiyatlarını bugünün TL fiyatı gibi kullanma. Yabancı para emsalini bugünün doğrulanmış kuruyla TL'ye çevir; kur ve tarih doğrulanamıyorsa TL karşılığını uydurma.
-4) Önce birebir model ve referansı, sonra aynı mekanizma/kasa ve yakın varyantları ara. Farklı kondisyon, kaplama/çelik kasa, kadran, orijinallik ve servis durumunu fiyat düzeltmesinde hesaba kat. Tek bir eski satışa dayanarak değer belirleme.
-5) Güncel tarihli yeterli emsal yoksa bunu açıkça söyle. O zaman teknik özelliklere dayalı tahmin aralığı ver, güven seviyesini Düşük olarak işaretle ve bunu gerçekleşmiş satış verisi gibi sunma. Sırf model ismi benziyor diye fiyat kopyalama. Kaynak/tarih uydurma.
-6) Tahminin Türkiye'deki bugünkü TL piyasa karşılığını hedeflesin. İlanların ülkesini ve alıcı/satıcı piyasasını not et. Fiyatı kesin tek rakam yerine alt-üst aralıkla ver.
-
-SADECE şu JSON yapısında Türkçe yanıt ver:
-{"marka":"","model":"","referans_no":"","uretim_yili":"","mekanizma":"","kasa":"","kordon":"","piyasa_degeri":0,"piyasa_alt":0,"piyasa_ust":0,"degerleme_tarihi":"${today}","guven":"Düşük/Orta/Yüksek — gerekçe","fiyat_yontemi":"Satış/aktif ilan/teknik tahmin ayrımı ve güncel kur kullanıldıysa kaynağı","emsal_ozeti":"Her emsal ayrı satır: fiyat + para birimi + satış/ilan tarihi + platform + model/ref + kondisyon + bu emsale verilen ağırlık. Tarihsiz kayıtları dışarıda bırak.","arasturma":"Kimlik tespiti, kondisyon/orijinallik uyarıları ve değerleme gerekçesi.","kaynaklar":["https://..."]}.
-piyasa_degeri alt ve üst aralığın ortasına yakın olsun. Kaynak yoksa boş dizi kullan. Emin değilsen kesin rakam verme; eski fiyatı güncelmiş gibi kullanmaktansa düşük güvenli teknik tahmin yap.
-ÇIKTIYI KISA TUT: Yalnızca tek bir geçerli JSON nesnesi üret; Markdown, açıklama veya kod bloğu ekleme. Her metin alanı en fazla 12-18 kelime olsun. emsal_ozeti en fazla 2 kısa emsal içersin; arasturma en fazla 2 cümle olsun. Bilinmeyen alanları boş metin, bilinmeyen fiyatları 0 yap. JSON'u mutlaka tüm parantezleri kapatarak tamamla.`;
-  let text=null,lastErr=null,groundingSources=[],rateLimited=false;
-  for(const m of MODELS[prov]){
-    try{
-      let r;
-      if(prov==='gemini'){
-        const parts=[{text:prompt}];
-        photoData.slice(0,3).forEach(d=>parts.push({inlineData:{mimeType:'image/jpeg',data:d.split(',')[1]}}));
-        r=await scanFetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+encodeURIComponent(key),
-          {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:parts}],tools:[{google_search:{}}]})});
-        let j=await r.json();
-        if(!r.ok){
-          lastErr=(j.error&&j.error.message)||('HTTP '+r.status);
-          if(r.status===429){rateLimited=true;break}
-          // Arama aracı desteklenmiyorsa yalnızca bu durumda aramasız teknik analiz dene.
-          r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+encodeURIComponent(key),
-            {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:parts}]})});
-          j=await r.json();
-          if(!r.ok){
-            lastErr=(j.error&&j.error.message)||('HTTP '+r.status);
-            if(r.status===429){rateLimited=true;break}
-            continue;
-          }
-        }
-        const gm=j.candidates&&j.candidates[0]&&j.candidates[0].groundingMetadata;
-        groundingSources=(gm&&gm.groundingChunks||[]).map(x=>x.web&&x.web.uri).filter(Boolean);
-        text=j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts&&j.candidates[0].content.parts.map(x=>x.text||'').join('\n');
-      }else{
-        const api=prov==='groq'?'https://api.groq.com/openai/v1/chat/completions':prov==='hf'?'https://router.huggingface.co/v1/chat/completions':'https://api.mistral.ai/v1/chat/completions';
-        const content=[{type:'text',text:prompt}];
-        // Groq ücretsiz ITPM sınırını aşmamak için tek, ana fotoğraf gönder.
-        // Çoklu yüksek çözünürlüklü görseller ardışık taramalarda dakikalık token kotasını tüketiyor.
-        const scanPhotos=prov==='groq'?photoData.slice(0,1):photoData.slice(0,3);
-        scanPhotos.forEach(d=>content.push({type:'image_url',image_url:{url:d}}));
-        r=await scanFetch(api,{method:'POST',
-          headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
-          body:JSON.stringify({model:m,messages:[{role:'user',content:content}],...(prov==='groq'?{max_tokens:350}:{})})});
-        const j=await r.json();
-        if(!r.ok){
-          lastErr=(j.error&&j.error.message)||(j.detail)||('HTTP '+r.status);
-          if(r.status===429){rateLimited=true;break}
-          continue;
-        }
-        text=j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content;
-      }
-      if(text)break;
-    }catch(e){lastErr=e.message}
-    if(rateLimited)break;
-  }
-  scanInProgress=false;
-  btn.disabled=false; btn.textContent=old;
-  if(!text){
-    const yetkisiz=String(lastErr||'').includes('Invalid')||String(lastErr).includes('401')||String(lastErr).toLowerCase().includes('unauthor');
-    const kotaMesaji=rateLimited?'\n\nSağlayıcı kota sınırı (HTTP 429) bildirdi. Aynı isteği tekrar tekrar göndermeyi durdurdum. Bu genellikle ücretsiz dakika/günlük kotasının dolduğu anlamına gelir; sağlayıcı kotasının yenilenmesini bekle.': '';
-    alert('Tarama başarısız: '+(lastErr||'yanıt alınamadı')+kotaMesaji+(yetkisiz?' — API anahtarını kontrol et:':''));
-    if(yetkisiz)openSettings();
-    return}
-  text=text.replace(/```json|```/gi,'').trim();
-  // Model JSON öncesi/sonrası kısa açıklama üretirse nesneyi ayıkla.
-  const jsonStart=text.indexOf('{'),jsonEnd=text.lastIndexOf('}');
-  if(jsonStart>=0&&jsonEnd>jsonStart) text=text.slice(jsonStart,jsonEnd+1);
-  try{
-    const result=JSON.parse(text);
-    // Yalnızca Google'ın gerçek grounding metadata'sından gelen URL'leri kaynak kabul et.
-    result.kaynaklar=prov==='gemini'?[...new Set(groundingSources)]:[];
-    if(prov!=='gemini'||!groundingSources.length){
-      // Canlı ve doğrulanmış web emsali olmayan sağlayıcıların ürettiği fiyatlar güvenilir değildir.
-      // Rastgele TL değeri göstermek yerine fiyat alanlarını boş/0 bırak.
-      result.piyasa_degeri=0;
-      result.piyasa_alt=0;
-      result.piyasa_ust=0;
-      result.guven='Değerleme yapılmadı — doğrulanmış güncel satış/ilan emsali yok';
-      result.fiyat_yontemi='Groq/Mistral/HF canlı piyasa araştırması yapmıyor. Fiyat için Google Search destekli Gemini taraması gerekli.';
-      result.emsal_ozeti='Doğrulanmış tarihli emsal yok; yanıltıcı fiyat üretilmedi.';
-      result.arasturma=(result.arasturma||'')+' Piyasa fiyatı doğrulanamadığı için TL değeri bilerek boş bırakıldı.';
     }
     document.getElementById('f_ai').value=JSON.stringify(result);
     applyAI();
