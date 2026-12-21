@@ -452,6 +452,26 @@ YALNIZCA şu JSON nesnesini üret, Markdown ekleme:
         if(text){
           usedModel=m;
           researchText=text;
+          // Görsel tanımlama isteği Search grounding üretmediyse, bulunan saat kimliğiyle
+          // ayrıca yalnızca metin içeren bir Google Search isteği yap.
+          if(!groundingSources.length){
+            try{
+              const searchPrompt='Aşağıdaki saat tanımını esas alarak Google Search ile mutlaka ayrı ayrı araştırma yap. GLOBAL: '+researchText.slice(0,5000)+' Türkiye dışındaki gerçekleşmiş satışları ve güncel ilanları; eBay sold/completed, EveryWatch, Chrono24, WatchCharts, WatchPatrol, açık artırma sonuçları. TÜRKİYE: aynı saat/model için Sahibinden, Türkiye saat satıcıları ve mezatlarında yerel ilan/satışları ara. Her emsalde URL, fiyat, para birimi, tarih ve satış mı aktif ilan mı olduğunu belirt. Global USD, Türkiye TL. Bulamadığın pazarda fiyat uydurma. Yalnızca doğrulanabilir sonuçları aktar.';
+              const sr=await scanFetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+encodeURIComponent(key),
+                {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:searchPrompt}]}],tools:[{google_search:{}}]})});
+              const sj=await sr.json();
+              if(sr.ok){
+                const sc=sj.candidates&&sj.candidates[0];
+                const sm=sc&&sc.groundingMetadata;
+                const extra=(sm&&sm.groundingChunks||[]).map(x=>x.web&&x.web.uri).filter(Boolean);
+                groundingSources=[...new Set([...groundingSources,...extra])];
+                const st=sc&&sc.content&&sc.content.parts&&sc.content.parts.map(x=>x.text||'').join('\\n');
+                if(st)researchText+='\\n\\nGOOGLE SEARCH İLE AYRI METİN ARAŞTIRMASI:\\n'+st;
+              }else{
+                lastErr=(sj.error&&sj.error.message)||('Google Search ikinci aşama HTTP '+sr.status);
+              }
+            }catch(se){lastErr=se.message||String(se)}
+          }
           const formatPrompt='Aşağıdaki araştırma çıktısını SADECE verilen JSON şemasına uygun tek bir JSON nesnesine dönüştür. Her alanı mutlaka tamamla. Metinleri kısa tut; emsal özetlerinde en fazla 2 kayıt kullan. Hiçbir bilgi, fiyat veya URL uydurma. Kaynak dizilerine yalnızca aşağıda Google Search tarafından sağlanan URL listesindeki, araştırma metninde gerçekten ilgili emsal olarak kullanılan adresleri koy. Global kaynakları global_kaynaklar alanına, Türkiye kaynaklarını turkiye_kaynaklar alanına yaz; aynı URL’yi iki pazara birden atama. Araştırma metninde kaynak URL’si açıkça belirtilmişse tam URL’yi koru. Eksik metin alanlarını boş, eksik sayısal alanları 0, kaynak dizilerini boş bırak. Türkiye ve global pazarları birbirine karıştırma. Google Search doğrulanmış URL listesi: '+JSON.stringify(groundingSources)+'\\nÖNEMLİ: Global emsal özetinde adı geçen uluslararası sitelerin URL’lerini global_kaynaklar alanına mutlaka koy. Türkiye dışındaki bir siteyi sırf alan adı bilinmiyor diye atlama. Türkiye kaynaklarını yalnızca turkiye_kaynaklar alanına koy.\\nAraştırma çıktısı:\\n'+researchText.slice(0,18000);
           const fr=await scanFetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+encodeURIComponent(key),
             {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:formatPrompt}]}],generationConfig:{responseMimeType:'application/json',responseSchema:watchSchema,temperature:0,maxOutputTokens:4096}})});
