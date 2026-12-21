@@ -149,7 +149,7 @@ let watches=JSON.parse(localStorage.getItem(DB)||'[]');
 let editId=null, photoData=null;
 
 function fmt(n){return n?Number(n).toLocaleString('tr-TR')+' ₺':'—'}
-function fmtUsd(n){return n?('
+function fmtUsd(n){return n?String.fromCharCode(36)+Number(n).toLocaleString('en-US',{maximumFractionDigits:0}):'—'}
 function save(){localStorage.setItem(DB,JSON.stringify(watches))}
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 
