@@ -324,11 +324,33 @@ async function saveKey(){
   }finally{btn.disabled=false;btn.textContent=old}
 }
 
+let scanInProgress=false;
+function clearScanFields(){
+  ['f_brand','f_model','f_year','f_move','f_case','f_strap','f_ref','f_value','f_low','f_high','f_date','f_conf','f_method','f_sources','f_ai'].forEach(id=>{
+    const el=document.getElementById(id); if(el)el.value='';
+  });
+}
+async function scanFetch(url,options){
+  let response;
+  for(let attempt=0;attempt<3;attempt++){
+    response=await fetch(url,options);
+    if(response.status!==429 && response.status<500)return response;
+    if(attempt===2)return response;
+    const retryAfter=Number(response.headers.get('Retry-After'));
+    const wait=Number.isFinite(retryAfter)&&retryAfter>0?Math.min(retryAfter*1000,12000):1200*Math.pow(2,attempt);
+    await new Promise(resolve=>setTimeout(resolve,wait));
+  }
+  return response;
+}
 async function scanWatch(){
+  if(scanInProgress)return;
   let key=localStorage.getItem('gemini_key')||SITE_KEY;
   if(!key){alert('AI taraması için anahtar gerekli. Ayarlardan kendi ücretsiz Groq anahtarını girebilirsin (console.groq.com — kart istemez).');openSettings();return}
   if(!photoData||!photoData.length){alert('Önce fotoğraf ekle');return}
   const btn=document.getElementById('scanBtn'); const old=btn.textContent;
+  scanInProgress=true;
+  // Yeni fotoğraf taraması önceki AI sonucunu tamamen sıfırlar; eski alanlar yeni sonucu engellemez.
+  clearScanFields();
   btn.disabled=true; btn.textContent='⏳ Fotoğraflar taranıyor...';
   const today=new Date().toISOString().slice(0,10);
   const prov=providerOf(key);
@@ -355,7 +377,7 @@ piyasa_degeri alt ve üst aralığın ortasına yakın olsun. Kaynak yoksa boş 
       if(prov==='gemini'){
         const parts=[{text:prompt}];
         photoData.slice(0,3).forEach(d=>parts.push({inlineData:{mimeType:'image/jpeg',data:d.split(',')[1]}}));
-        r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+encodeURIComponent(key),
+        r=await scanFetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+encodeURIComponent(key),
           {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:parts}],tools:[{google_search:{}}]})});
         let j=await r.json();
         if(!r.ok){
@@ -373,7 +395,7 @@ piyasa_degeri alt ve üst aralığın ortasına yakın olsun. Kaynak yoksa boş 
         const api=prov==='groq'?'https://api.groq.com/openai/v1/chat/completions':prov==='hf'?'https://router.huggingface.co/v1/chat/completions':'https://api.mistral.ai/v1/chat/completions';
         const content=[{type:'text',text:prompt}];
         photoData.slice(0,3).forEach(d=>content.push({type:'image_url',image_url:{url:d}}));
-        r=await fetch(api,{method:'POST',
+        r=await scanFetch(api,{method:'POST',
           headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
           body:JSON.stringify({model:m,messages:[{role:'user',content:content}]})});
         const j=await r.json();
@@ -383,6 +405,7 @@ piyasa_degeri alt ve üst aralığın ortasına yakın olsun. Kaynak yoksa boş 
       if(text)break;
     }catch(e){lastErr=e.message}
   }
+  scanInProgress=false;
   btn.disabled=false; btn.textContent=old;
   if(!text){
     const yetkisiz=String(lastErr||'').includes('Invalid')||String(lastErr).includes('401')||String(lastErr).toLowerCase().includes('unauthor');
