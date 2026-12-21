@@ -475,6 +475,7 @@ YALNIZCA şu JSON nesnesini üret, Markdown ekleme:
               }else{
                 lastErr=(sj.error&&sj.error.message)||('Google Search ikinci aşama HTTP '+sr.status);
                 groundingDebug.push('Metin araması hatası: HTTP '+sr.status+'; '+lastErr);
+                if(sr.status===429)rateLimited=true;
               }
             }catch(se){lastErr=se.message||String(se)}
             // İlk yeni model kaynak üretmediyse ikinci desteklenen Gemini modeliyle bir kez daha dene.
@@ -499,6 +500,7 @@ YALNIZCA şu JSON nesnesini üret, Markdown ekleme:
             }
           }
           const formatPrompt='Aşağıdaki araştırma çıktısını SADECE verilen JSON şemasına uygun tek bir JSON nesnesine dönüştür. Her alanı mutlaka tamamla. Metinleri kısa tut; emsal özetlerinde en fazla 2 kayıt kullan. Hiçbir bilgi, fiyat veya URL uydurma. Kaynak dizilerine yalnızca aşağıda Google Search tarafından sağlanan URL listesindeki, araştırma metninde gerçekten ilgili emsal olarak kullanılan adresleri koy. Global kaynakları global_kaynaklar alanına, Türkiye kaynaklarını turkiye_kaynaklar alanına yaz; aynı URL’yi iki pazara birden atama. Araştırma metninde kaynak URL’si açıkça belirtilmişse tam URL’yi koru. Eksik metin alanlarını boş, eksik sayısal alanları 0, kaynak dizilerini boş bırak. Türkiye ve global pazarları birbirine karıştırma. Google Search doğrulanmış URL listesi: '+JSON.stringify(groundingSources)+'\\nÖNEMLİ: Global emsal özetinde adı geçen uluslararası sitelerin URL’lerini global_kaynaklar alanına mutlaka koy. Türkiye dışındaki bir siteyi sırf alan adı bilinmiyor diye atlama. Türkiye kaynaklarını yalnızca turkiye_kaynaklar alanına koy.\\nAraştırma çıktısı:\\n'+researchText.slice(0,18000);
+          if(groundingSources.length){
           const fr=await scanFetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+encodeURIComponent(key),
             {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:formatPrompt}]}],generationConfig:{responseMimeType:'application/json',responseSchema:watchSchema,temperature:0,maxOutputTokens:4096}})});
           const fj=await fr.json();
@@ -508,6 +510,11 @@ YALNIZCA şu JSON nesnesini üret, Markdown ekleme:
           if(formatFinishReason==='MAX_TOKENS')throw new Error('Gemini JSON biçimlendirme yanıtı token sınırında kesildi (MAX_TOKENS).');
           if(!formatted)throw new Error('Gemini JSON biçimlendirme yanıtı boş.');
           text=formatted;
+          }else{
+            // Doğrulanmış Search kaynağı yoksa ek Gemini çağrısı yapma; ilk görsel yanıtını koru.
+            text=researchText;
+            groundingDebug.push('JSON biçimlendirme atlandı: doğrulanmış Google Search kaynağı yok; piyasa değerleri 0 bırakıldı.');
+          }
         }
       }else{
         const api=prov==='groq'?'https://api.groq.com/openai/v1/chat/completions':prov==='hf'?'https://router.huggingface.co/v1/chat/completions':'https://api.mistral.ai/v1/chat/completions';
