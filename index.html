@@ -379,22 +379,27 @@ async function scanWatch(){
     ? 'Google Search aracını kullanarak kaynak sayfalarını gerçekten açıp tarihleri doğrula. Arama sonucu tarihi veya sayfa tarihi bulunmayan kayıtları güncel emsal sayma.'
     : 'Bu sağlayıcıda web araması kullanılamıyor. Gerçek ilan/satış araştırması yapmış gibi davranma; kaynak URL, satış tarihi, kur veya fiyat uydurma. Sadece fotoğraf ve teknik özelliklere dayalı düşük güvenli tahmin üret.';
   const prompt=prov==='groq'
-    ? `Sen vintage saat tanımlama uzmanısın. Fotoğrafta gerçekten görülen yazı/logo, kadran düzeni, kasa, indeks ve ibreleri dikkatle incele. Marka/modeli tahmin ederek uydurma; emin değilsen model alanına "Belirsiz" yaz. Benzer isimli modelleri karıştırma. Referans ve üretim yılını yalnızca görsel kanıt varsa belirt. Saatin üzerinde okunabilen marka/model yazısını önceliklendir. Fiyatı yalnızca çok temkinli teknik tahmin olarak ver; canlı web araştırması yaptığını veya satış emsali bulduğunu iddia etme. Bugünün tarihi ${today}. Sadece aşağıdaki JSON nesnesini üret; tüm alanları doldur, bilinmeyen metinleri boş bırak, bilinmeyen fiyatları 0 yap. Metinleri kısa tut ve JSON'u eksiksiz kapat:
-{"marka":"","model":"","referans_no":"","uretim_yili":"","mekanizma":"","kasa":"","kordon":"","piyasa_degeri":0,"piyasa_alt":0,"piyasa_ust":0,"degerleme_tarihi":"${today}","guven":"Düşük — yalnızca görsel tahmin","fiyat_yontemi":"Teknik tahmin; canlı emsal araştırması yok","emsal_ozeti":"Doğrulanmış emsal yok","arasturma":"Görseldeki kanıtları ve belirsizlikleri kısaca belirt","kaynaklar":[]}`
-    : `BUGÜNÜN TARİHİ: ${today}. ${marketInstruction} Sen deneyimli vintage saat eksperi ve piyasa analistisin. Görseldeki saati kadran yazısı/logosu, kasa formu, indeksler, ibreler, takvim, alt kadranlar ve görülebilen kapak/mekanizma işaretlerinden tanımla. Kanıtlanamayan referans, yıl veya kalibreyi kesin yazma; farklı Glorious varyantlarını birbirine karıştırma.
+    ? `Sen vintage saat tanımlama uzmanısın. Görseldeki marka/modeli yalnızca kanıta göre yaz; belirsiz referans/yıl uydurma. Canlı web araması yapamıyorsun; fiyatları 0 bırak ve hiçbir emsal/satış bulduğunu iddia etme. Bugün: ${today}. Yalnızca geçerli kısa JSON üret:
+{"marka":"","model":"","referans_no":"","uretim_yili":"","mekanizma":"","kasa":"","kordon":"","turkiye_piyasa_degeri_tl":0,"turkiye_piyasa_alt_tl":0,"turkiye_piyasa_ust_tl":0,"turkiye_guven":"Araştırma gerekli","turkiye_emsal_ozeti":"Canlı Türkiye emsali yok","global_piyasa_degeri_usd":0,"global_piyasa_alt_usd":0,"global_piyasa_ust_usd":0,"global_guven":"Araştırma gerekli","global_emsal_ozeti":"Canlı global emsal yok","degerleme_tarihi":"${today}","arasturma":"Görseldeki kanıt ve belirsizlikler","turkiye_kaynaklar":[],"global_kaynaklar":[]}`
+    : `BUGÜN: ${today}. ${marketInstruction} Vintage saat eksperi gibi davran. Marka/model/referansı görsel kanıtla tanımla; belirsiz bilgiyi kesinleştirme.
+    
+İKİ BAĞIMSIZ PİYASA DEĞERLEMESİ YAP:
+A) GLOBAL PİYASA (USD): Türkiye dışındaki uluslararası ikinci el piyasasını değerlendir. eBay tamamlanmış/satılmış ilanları, EveryWatch açık artırma ve işlem sonuçları, Chrono24, WatchCharts, WatchPatrol ve uluslararası saat pazarlarını araştır. Global değeri Türkiye fiyatından veya kur çevirisinden türetme.
+B) TÜRKİYE PİYASASI (TL): Türkiye'deki yerel satılmış kayıtları ve aktif ilanları ayrıca araştır. Sahibinden, yerel saat satıcıları/mezatları ve Türkiye'deki diğer platformları kontrol et. Global fiyatı yalnızca kurla çarparak Türkiye fiyatı oluşturma; yerel arz-talep ve satış koşullarını ayrı değerlendir.
+Her iki pazar için ayrı ayrı alt/orta/üst aralık, güven seviyesi, emsal özeti ve kaynak listesi ver. Bir pazarda yeterli veri yoksa o pazarın fiyatlarını 0 yap ve araştırma gerektiğini belirt; diğer pazarı bundan etkilenmeden değerlendir.
 
-PİYASA DEĞERLEMESİNDE TARİH ZORUNLUDUR:
-1) Her emsal için mutlaka kaynak URL'si, para birimi, fiyat, satış tarihi (satılmışsa) veya ilan tarihi (aktifse), satış/aktif ilan/açık artırma tahmini türü, model/referans ve kondisyon bilgisini bul. Tarihi doğrulanamayan emsali güncel fiyat hesabına katma.
-2) Satılmış kayıtları aktif ilanlardan ayrı değerlendir. Aktif ilan fiyatı gerçekleşmiş satış fiyatı değildir; açık artırma tahmini de satış değildir.
-3) Zaman ağırlığı: son 30 gün çok yüksek; 31-90 gün yüksek; 91-180 gün orta; 181-365 gün düşük; 365 günden eski kayıtlar güncel fiyat hesabında kullanılmaz, yalnızca tarihsel bağlam olabilir. Eski TL fiyatlarını bugünün TL fiyatı gibi kullanma. Yabancı para emsalini bugünün doğrulanmış kuruyla TL'ye çevir; kur ve tarih doğrulanamıyorsa TL karşılığını uydurma.
-4) Önce birebir model ve referansı, sonra aynı mekanizma/kasa ve yakın varyantları ara. Farklı kondisyon, kaplama/çelik kasa, kadran, orijinallik ve servis durumunu fiyat düzeltmesinde hesaba kat. Tek bir eski satışa dayanarak değer belirleme.
-5) Güncel tarihli yeterli emsal yoksa bunu açıkça söyle. O zaman teknik özelliklere dayalı tahmin aralığı ver, güven seviyesini Düşük olarak işaretle ve bunu gerçekleşmiş satış verisi gibi sunma. Sırf model ismi benziyor diye fiyat kopyalama. Kaynak/tarih uydurma.
-6) Tahminin Türkiye'deki bugünkü TL piyasa karşılığını hedeflesin. İlanların ülkesini ve alıcı/satıcı piyasasını not et. Fiyatı kesin tek rakam yerine alt-üst aralıkla ver.
+EMSAL KURALLARI:
+1) Her emsalde URL, para birimi, fiyat, satış/ilan tarihi, platform, model/referans ve kondisyonu kontrol et. Tarihi ve kaynağı doğrulanmayan emsali fiyat hesabına katma.
+2) Gerçekleşmiş satış, aktif ilan ve açık artırma tahminini kesinlikle ayrı tut. İlan fiyatını satış fiyatı gibi sunma.
+3) Önce birebir referansı, sonra aynı model/kalibre/kasa varyantını ara. Kadran, kasa malzemesi, kondisyon, orijinallik, servis ve kutu-belge farklarını hesaba kat.
+4) Son 90 gün emsallerine öncelik ver; 91-180 gün orta, 181-365 gün düşük ağırlık. 365 günden eski kayıtları güncel fiyat hesabından çıkar.
+5) Global fiyatları USD cinsinden raporla. Türkiye fiyatlarını doğrudan TL pazar emsallerinden hesapla; kur çevrimi yalnızca karşılaştırma notu olabilir, değerlemenin kaynağı olamaz.
+6) Her iki pazarda yeterli doğrulanmış emsal yoksa fiyat uydurma. Değer 0, güven "Düşük — doğrulanmış emsal yetersiz" olsun.
+7) Kaynakları ilgili pazar alanına koy; her emsalin satış mı aktif ilan mı olduğunu açıkça yaz.
 
-SADECE şu JSON yapısında Türkçe yanıt ver:
-{"marka":"","model":"","referans_no":"","uretim_yili":"","mekanizma":"","kasa":"","kordon":"","piyasa_degeri":0,"piyasa_alt":0,"piyasa_ust":0,"degerleme_tarihi":"${today}","guven":"Düşük/Orta/Yüksek — gerekçe","fiyat_yontemi":"Satış/aktif ilan/teknik tahmin ayrımı ve güncel kur kullanıldıysa kaynağı","emsal_ozeti":"Her emsal ayrı satır: fiyat + para birimi + satış/ilan tarihi + platform + model/ref + kondisyon + bu emsale verilen ağırlık. Tarihsiz kayıtları dışarıda bırak.","arasturma":"Kimlik tespiti, kondisyon/orijinallik uyarıları ve değerleme gerekçesi.","kaynaklar":["https://..."]}.
-piyasa_degeri alt ve üst aralığın ortasına yakın olsun. Kaynak yoksa boş dizi kullan. Emin değilsen kesin rakam verme; eski fiyatı güncelmiş gibi kullanmaktansa düşük güvenli teknik tahmin yap.
-ÇIKTIYI KISA TUT: Yalnızca tek bir geçerli JSON nesnesi üret; Markdown, açıklama veya kod bloğu ekleme. Her metin alanı en fazla 12-18 kelime olsun. emsal_ozeti en fazla 2 kısa emsal içersin; arasturma en fazla 2 cümle olsun. Bilinmeyen alanları boş metin, bilinmeyen fiyatları 0 yap. JSON'u mutlaka tüm parantezleri kapatarak tamamla.`;
+YALNIZCA şu JSON nesnesini üret, Markdown ekleme:
+{"marka":"","model":"","referans_no":"","uretim_yili":"","mekanizma":"","kasa":"","kordon":"","turkiye_piyasa_degeri_tl":0,"turkiye_piyasa_alt_tl":0,"turkiye_piyasa_ust_tl":0,"turkiye_guven":"","turkiye_emsal_ozeti":"En fazla 3 kısa emsal; fiyat, tarih, satış/ilan türü, platform, kondisyon","turkiye_kaynaklar":["URL"],"global_piyasa_degeri_usd":0,"global_piyasa_alt_usd":0,"global_piyasa_ust_usd":0,"global_guven":"","global_emsal_ozeti":"En fazla 3 kısa emsal; fiyat, tarih, satış/ilan türü, platform, kondisyon","global_kaynaklar":["URL"],"degerleme_tarihi":"${today}","arasturma":"Kimlik, kondisyon, orijinallik ve değerleme notu"}
+Çıktı kısa ve geçerli JSON olsun. Fiyatları alt-üst aralığın ortasına yakın belirle. Bilinmeyen fiyatları 0, bilinmeyen metinleri boş bırak. Kaynak URL uydurma.`;
   let text=null,lastErr=null,groundingSources=[],rateLimited=false;
   for(const m of MODELS[prov]){
     try{
@@ -458,17 +463,33 @@ piyasa_degeri alt ve üst aralığın ortasına yakın olsun. Kaynak yoksa boş 
   try{
     const result=JSON.parse(text);
     // Yalnızca Google'ın gerçek grounding metadata'sından gelen URL'leri kaynak kabul et.
-    result.kaynaklar=prov==='gemini'?[...new Set(groundingSources)]:[];
-    if(prov!=='gemini'||!groundingSources.length){
-      // Canlı ve doğrulanmış web emsali olmayan sağlayıcıların ürettiği fiyatlar güvenilir değildir.
-      // Rastgele TL değeri göstermek yerine fiyat alanlarını boş/0 bırak.
-      result.piyasa_degeri=0;
-      result.piyasa_alt=0;
-      result.piyasa_ust=0;
-      result.guven='Değerleme yapılmadı — doğrulanmış güncel satış/ilan emsali yok';
-      result.fiyat_yontemi='Groq/Mistral/HF canlı piyasa araştırması yapmıyor. Fiyat için Google Search destekli Gemini taraması gerekli.';
-      result.emsal_ozeti='Doğrulanmış tarihli emsal yok; yanıltıcı fiyat üretilmedi.';
-      result.arasturma=(result.arasturma||'')+' Piyasa fiyatı doğrulanamadığı için TL değeri bilerek boş bırakıldı.';
+    const verifiedSources=prov==='gemini'?[...new Set(groundingSources)]:[];
+    result.global_kaynaklar=verifiedSources;
+    result.turkiye_kaynaklar=verifiedSources;
+    result.kaynaklar=verifiedSources;
+    // Eski JSON formatlarıyla geriye dönük uyumluluk: eski piyasa_* alanları Türkiye TL kabul edilir.
+    if(result.turkiye_piyasa_degeri_tl==null)result.turkiye_piyasa_degeri_tl=result.piyasa_degeri||0;
+    if(result.turkiye_piyasa_alt_tl==null)result.turkiye_piyasa_alt_tl=result.piyasa_alt||0;
+    if(result.turkiye_piyasa_ust_tl==null)result.turkiye_piyasa_ust_tl=result.piyasa_ust||0;
+    if(prov!=='gemini'||!verifiedSources.length){
+      // Gerçek web araması ve doğrulanmış kaynak olmadan iki pazarda da fiyat yayımlama.
+      result.turkiye_piyasa_degeri_tl=0;result.turkiye_piyasa_alt_tl=0;result.turkiye_piyasa_ust_tl=0;
+      result.global_piyasa_degeri_usd=0;result.global_piyasa_alt_usd=0;result.global_piyasa_ust_usd=0;
+      result.piyasa_degeri=0;result.piyasa_alt=0;result.piyasa_ust=0;
+      result.turkiye_guven='Değerleme yapılmadı — doğrulanmış Türkiye emsali yok';
+      result.global_guven='Değerleme yapılmadı — doğrulanmış global emsal yok';
+      result.turkiye_emsal_ozeti='Doğrulanmış tarihli yerel satış/ilan emsali yok.';
+      result.global_emsal_ozeti='Doğrulanmış tarihli uluslararası satış/ilan emsali yok.';
+      result.guven='İki pazar için de canlı araştırma gerekli';
+      result.fiyat_yontemi='Groq/Mistral/HF canlı web araştırması yapmıyor. Google Search destekli Gemini taraması gerekli.';
+      result.arasturma=(result.arasturma||'')+' İki piyasa için doğrulanmış emsal bulunmadığından fiyatlar boş bırakıldı.';
+    } else {
+      // Yeni alanların eski kayıtlarla uyumlu olması için TL alanlarını mevcut alanlara da yaz.
+      result.piyasa_degeri=result.turkiye_piyasa_degeri_tl;
+      result.piyasa_alt=result.turkiye_piyasa_alt_tl;
+      result.piyasa_ust=result.turkiye_piyasa_ust_tl;
+      result.guven='Türkiye: '+(result.turkiye_guven||'Belirtilmedi')+' | Global: '+(result.global_guven||'Belirtilmedi');
+      result.emsal_ozeti='TÜRKİYE: '+(result.turkiye_emsal_ozeti||'—')+' | GLOBAL: '+(result.global_emsal_ozeti||'—');
     }
     document.getElementById('f_ai').value=JSON.stringify(result);
     applyAI();
