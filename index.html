@@ -762,6 +762,10 @@ YALNIZCA şu JSON nesnesini üret, Markdown ekleme:
   }catch(e){
     document.getElementById('f_ai').value=JSON.stringify(result);
     alert('JSON alındı ancak alanlara aktarılırken hata oluştu: '+e.message);
+  }finally{
+    scanInProgress=false;
+    const scanButton=document.getElementById('scanBtn');
+    if(scanButton){scanButton.disabled=false;scanButton.textContent='🔍 Saati Tanımla ve Araştır';}
   }
 }
 
