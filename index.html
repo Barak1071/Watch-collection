@@ -367,7 +367,8 @@ PİYASA DEĞERLEMESİNDE TARİH ZORUNLUDUR:
 
 SADECE şu JSON yapısında Türkçe yanıt ver:
 {"marka":"","model":"","referans_no":"","uretim_yili":"","mekanizma":"","kasa":"","kordon":"","piyasa_degeri":0,"piyasa_alt":0,"piyasa_ust":0,"degerleme_tarihi":"${today}","guven":"Düşük/Orta/Yüksek — gerekçe","fiyat_yontemi":"Satış/aktif ilan/teknik tahmin ayrımı ve güncel kur kullanıldıysa kaynağı","emsal_ozeti":"Her emsal ayrı satır: fiyat + para birimi + satış/ilan tarihi + platform + model/ref + kondisyon + bu emsale verilen ağırlık. Tarihsiz kayıtları dışarıda bırak.","arasturma":"Kimlik tespiti, kondisyon/orijinallik uyarıları ve değerleme gerekçesi.","kaynaklar":["https://..."]}.
-piyasa_degeri alt ve üst aralığın ortasına yakın olsun. Kaynak yoksa boş dizi kullan. Emin değilsen kesin rakam verme; eski fiyatı güncelmiş gibi kullanmaktansa düşük güvenli teknik tahmin yap.`;
+piyasa_degeri alt ve üst aralığın ortasına yakın olsun. Kaynak yoksa boş dizi kullan. Emin değilsen kesin rakam verme; eski fiyatı güncelmiş gibi kullanmaktansa düşük güvenli teknik tahmin yap.
+ÇIKTIYI KISA TUT: Yalnızca tek bir geçerli JSON nesnesi üret; Markdown, açıklama veya kod bloğu ekleme. Her metin alanı en fazla 12-18 kelime olsun. emsal_ozeti en fazla 2 kısa emsal içersin; arasturma en fazla 2 cümle olsun. Bilinmeyen alanları boş metin, bilinmeyen fiyatları 0 yap. JSON'u mutlaka tüm parantezleri kapatarak tamamla.`;
   let text=null,lastErr=null,groundingSources=[],rateLimited=false;
   for(const m of MODELS[prov]){
     try{
@@ -421,7 +422,10 @@ piyasa_degeri alt ve üst aralığın ortasına yakın olsun. Kaynak yoksa boş 
     alert('Tarama başarısız: '+(lastErr||'yanıt alınamadı')+kotaMesaji+(yetkisiz?' — API anahtarını kontrol et:':''));
     if(yetkisiz)openSettings();
     return}
-  text=text.replace(/```json|```/g,'').trim();
+  text=text.replace(/```json|```/gi,'').trim();
+  // Model JSON öncesi/sonrası kısa açıklama üretirse nesneyi ayıkla.
+  const jsonStart=text.indexOf('{'),jsonEnd=text.lastIndexOf('}');
+  if(jsonStart>=0&&jsonEnd>jsonStart) text=text.slice(jsonStart,jsonEnd+1);
   try{
     const result=JSON.parse(text);
     // Yalnızca Google'ın gerçek grounding metadata'sından gelen URL'leri kaynak kabul et.
