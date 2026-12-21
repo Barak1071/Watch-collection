@@ -331,7 +331,11 @@ async function scanWatch(){
   const btn=document.getElementById('scanBtn'); const old=btn.textContent;
   btn.disabled=true; btn.textContent='⏳ Fotoğraflar taranıyor...';
   const today=new Date().toISOString().slice(0,10);
-  const prompt=`BUGÜNÜN TARİHİ: ${today}. Sen deneyimli vintage saat eksperi ve piyasa analistisin. Görseldeki saati kadran yazısı/logosu, kasa formu, indeksler, ibreler, takvim, alt kadranlar ve görülebilen kapak/mekanizma işaretlerinden tanımla. Kanıtlanamayan referans, yıl veya kalibreyi kesin yazma; farklı Glorious varyantlarını birbirine karıştırma.
+  const prov=providerOf(key);
+  const marketInstruction=prov==='gemini'
+    ? 'Google Search aracını kullanarak kaynak sayfalarını gerçekten açıp tarihleri doğrula. Arama sonucu tarihi veya sayfa tarihi bulunmayan kayıtları güncel emsal sayma.'
+    : 'Bu sağlayıcıda web araması kullanılamıyor. Gerçek ilan/satış araştırması yapmış gibi davranma; kaynak URL, satış tarihi, kur veya fiyat uydurma. Sadece fotoğraf ve teknik özelliklere dayalı düşük güvenli tahmin üret.';
+  const prompt=`BUGÜNÜN TARİHİ: ${today}. ${marketInstruction} Sen deneyimli vintage saat eksperi ve piyasa analistisin. Görseldeki saati kadran yazısı/logosu, kasa formu, indeksler, ibreler, takvim, alt kadranlar ve görülebilen kapak/mekanizma işaretlerinden tanımla. Kanıtlanamayan referans, yıl veya kalibreyi kesin yazma; farklı Glorious varyantlarını birbirine karıştırma.
 
 PİYASA DEĞERLEMESİNDE TARİH ZORUNLUDUR:
 1) Her emsal için mutlaka kaynak URL'si, para birimi, fiyat, satış tarihi (satılmışsa) veya ilan tarihi (aktifse), satış/aktif ilan/açık artırma tahmini türü, model/referans ve kondisyon bilgisini bul. Tarihi doğrulanamayan emsali güncel fiyat hesabına katma.
@@ -344,8 +348,6 @@ PİYASA DEĞERLEMESİNDE TARİH ZORUNLUDUR:
 SADECE şu JSON yapısında Türkçe yanıt ver:
 {"marka":"","model":"","referans_no":"","uretim_yili":"","mekanizma":"","kasa":"","kordon":"","piyasa_degeri":0,"piyasa_alt":0,"piyasa_ust":0,"degerleme_tarihi":"${today}","guven":"Düşük/Orta/Yüksek — gerekçe","fiyat_yontemi":"Satış/aktif ilan/teknik tahmin ayrımı ve güncel kur kullanıldıysa kaynağı","emsal_ozeti":"Her emsal ayrı satır: fiyat + para birimi + satış/ilan tarihi + platform + model/ref + kondisyon + bu emsale verilen ağırlık. Tarihsiz kayıtları dışarıda bırak.","arasturma":"Kimlik tespiti, kondisyon/orijinallik uyarıları ve değerleme gerekçesi.","kaynaklar":["https://..."]}.
 piyasa_degeri alt ve üst aralığın ortasına yakın olsun. Kaynak yoksa boş dizi kullan. Emin değilsen kesin rakam verme; eski fiyatı güncelmiş gibi kullanmaktansa düşük güvenli teknik tahmin yap.`;
-  const prov=providerOf(key);
-  if(prov!=='gemini'){} // Groq/Mistral/HF için aşağıda web araması varmış gibi kaynak veya tarih uydurulmasına promptta izin verilmez.
   let text=null,lastErr=null,groundingSources=[];
   for(const m of MODELS[prov]){
     try{
