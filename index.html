@@ -118,7 +118,11 @@
     <label>KASA / ÇAP</label><input id="f_case" placeholder="Örn: Çelik, 36mm">
     <label>KORDON</label><input id="f_strap" placeholder="Örn: Deri, siyah">
     <label>ALIŞ FİYATI (TL)</label><input id="f_paid" type="number" inputmode="numeric">
-    <label>PİYASA DEĞERİ (TL)</label><input id="f_value" type="number" inputmode="numeric">
+    <label>REFERANS / MODEL KODU</label><input id="f_ref" placeholder="Arka kapak veya katalog referansı">
+    <label>TAHMİNİ PİYASA DEĞERİ (TL)</label><input id="f_value" type="number" inputmode="numeric">
+    <div style="display:flex;gap:8px"><div style="flex:1"><label>ALT FİYAT (TL)</label><input id="f_low" type="number" inputmode="numeric"></div><div style="flex:1"><label>ÜST FİYAT (TL)</label><input id="f_high" type="number" inputmode="numeric"></div></div>
+    <label>TAHMİN GÜVENİ / VERİ TÜRÜ</label><input id="f_conf" placeholder="Örn: Orta — benzer model ilanları">
+    <label>ARAŞTIRMA KAYNAKLARI (URL)</label><textarea id="f_sources" placeholder="Bulunan ilan ve kaynak bağlantıları"></textarea>
     <label>NOTLAR</label><textarea id="f_notes" style="font-family:inherit;font-size:15px" placeholder="Nereden alındı, durumu..."></textarea>
     <label>AI BİLGİ KARTI (Hermes'ten gelen JSON)</label>
     <textarea id="f_ai" placeholder='Hermes "bu saati araştır" dediğinde ürettiği JSON kartını buraya yapıştır — yıl, model, teknik özellikler ve piyasa değeri otomatik dolar'></textarea>
@@ -187,7 +191,7 @@ document.getElementById('photo2').onchange=e=>handlePhoto(e,'yeni');
 
 function openAdd(){editId=null;photoData=null;
   document.getElementById('addTitle').textContent='Saat Ekle';
-  ['f_brand','f_model','f_year','f_move','f_case','f_strap','f_paid','f_value','f_notes','f_ai'].forEach(i=>document.getElementById(i).value='');
+  ['f_brand','f_model','f_year','f_move','f_case','f_strap','f_paid','f_ref','f_value','f_low','f_high','f_conf','f_sources','f_notes','f_ai'].forEach(i=>document.getElementById(i).value='');
   const b=document.getElementById('photoBox');b.style.display='none';
   document.getElementById('addModal').classList.add('on');}
 
@@ -197,8 +201,12 @@ function applyAI(){
     const j=JSON.parse(t);
     const set=(id,v)=>{const el=document.getElementById(id); if(v!=null&&el&&!el.value) el.value=v};
     set('f_brand',j.marka); set('f_model',j.model); set('f_year',j.uretim_yili||j.yil);
-    set('f_move',j.mekanizma); set('f_case',j.kasa); set('f_strap',j.kordon);
+    set('f_move',j.mekanizma); set('f_case',j.kasa); set('f_strap',j.kordon); set('f_ref',j.referans_no);
     if(j.piyasa_degeri!=null&&!document.getElementById('f_value').value) document.getElementById('f_value').value=j.piyasa_degeri;
+    if(j.piyasa_alt!=null&&!document.getElementById('f_low').value) document.getElementById('f_low').value=j.piyasa_alt;
+    if(j.piyasa_ust!=null&&!document.getElementById('f_high').value) document.getElementById('f_high').value=j.piyasa_ust;
+    set('f_conf',j.guven);
+    if(Array.isArray(j.kaynaklar)&&!document.getElementById('f_sources').value) document.getElementById('f_sources').value=j.kaynaklar.join('\n');
     if(j.arasturma&&!document.getElementById('f_notes').value) document.getElementById('f_notes').value=j.arasturma;
     return true;
   }catch(e){alert('JSON okunamadı: '+e.message);return false}
@@ -209,7 +217,7 @@ function saveWatch(){
   if(!applyAI()&&editId==null){} // AI opsiyonel
   const g=id=>document.getElementById(id).value.trim();
   const w={id:editId||Date.now(),brand:g('f_brand'),model:g('f_model'),year:g('f_year'),
-    move:g('f_move'),cs:g('f_case'),strap:g('f_strap'),paid:g('f_paid'),value:g('f_value'),notes:g('f_notes'),ai:!!document.getElementById('f_ai').value.trim()};
+    move:g('f_move'),cs:g('f_case'),strap:g('f_strap'),paid:g('f_paid'),ref:g('f_ref'),value:g('f_value'),low:g('f_low'),high:g('f_high'),confidence:g('f_conf'),sources:g('f_sources'),notes:g('f_notes'),ai:!!document.getElementById('f_ai').value.trim()};
   if(photoData){w.photo=photoData[0]; w.photos=photoData;}
   if(editId){const i=watches.findIndex(x=>x.id==editId); watches[i]={...watches[i],...w};}
   else watches.push(w);
@@ -242,7 +250,8 @@ function editWatch(id){const w=watches.find(x=>x.id==id);editId=id;photoData=nul
   document.getElementById('f_brand').value=w.brand;document.getElementById('f_model').value=w.model;
   document.getElementById('f_year').value=w.year;document.getElementById('f_move').value=w.move;
   document.getElementById('f_case').value=w.cs;document.getElementById('f_strap').value=w.strap;
-  document.getElementById('f_paid').value=w.paid;document.getElementById('f_value').value=w.value;
+  document.getElementById('f_paid').value=w.paid;document.getElementById('f_ref').value=w.ref||'';document.getElementById('f_value').value=w.value;
+  document.getElementById('f_low').value=w.low||'';document.getElementById('f_high').value=w.high||'';document.getElementById('f_conf').value=w.confidence||'';document.getElementById('f_sources').value=w.sources||'';
   document.getElementById('f_notes').value=w.notes;document.getElementById('f_ai').value='';
   const b=document.getElementById('photoBox');b.src=w.photo;b.style.display='block';
   closeM('detailModal');document.getElementById('addModal').classList.add('on');}
@@ -259,7 +268,7 @@ function swapHero(el){
 function closeM(id){document.getElementById(id).classList.remove('on')}
 
 const MODELS={
-  gemini:['gemini-3.8-flash','gemini-2.5-flash-lite'],
+  gemini:['gemini-2.5-flash','gemini-2.0-flash'],
   groq:['qwen/qwen3.8-27b'],
   mistral:['pixtral-12b-2409','mistral-small-latest'],
   hf:['Qwen/Qwen3-VL-8B-Instruct','Qwen/Qwen2.5-VL-72B-Instruct','meta-llama/Llama-4-Scout-17B-16E-Instruct']
@@ -312,7 +321,7 @@ async function scanWatch(){
   if(!photoData||!photoData.length){alert('Önce fotoğraf ekle');return}
   const btn=document.getElementById('scanBtn'); const old=btn.textContent;
   btn.disabled=true; btn.textContent='⏳ Fotoğraflar taranıyor...';
-  const prompt='Sen vintage saat uzmanısın. Fotoğraf(lar)daki saati incele ve SADECE aşağıdaki JSON şemasında, Türkçe, başka hiçbir metin olmadan yanıt ver: {"marka":"","model":"","uretim_yili":"","mekanizma":"","kasa":"","kordon":"","piyasa_degeri":0,"arasturma":""}. piyasa_degeri alanına yalnızca saat modelini ve görünen kondisyonu dikkate alan yaklaşık TL tahmini yaz; güncel ilan veya gerçekleşmiş satış verisine erişimin yoksa bunu arasturma alanında açıkça belirt, kesin piyasa değeri gibi sunma ve döviz kuru uydurma. Emin olmadığın alanları boş bırak veya tahmin olarak belirt.';
+  const prompt='Sen deneyimli bir vintage ve koleksiyon saati eksperisin. Kadran yazısı/logosu, kasa formu, indeksler, ibreler, takvim, alt kadranlar ve görülebilen kapak/mekanizma işaretlerini ayrı ayrı incele. Fotoğraftan kanıtlanamayan marka/model/referans/yıl/kalibreyi kesinmiş gibi yazma; benzer modelleri birbirine karıştırma. Birden fazla fotoğrafı birlikte değerlendir. Önce marka + model + referans ile güncel aktif ilanları web üzerinden ara; aynı referans ve varyantı önceliklendir. Benzer modelleri ayrı belirt, kondisyon ve orijinallik farklarını hesaba kat. İlan fiyatını gerçekleşmiş satış fiyatı diye sunma. İlan bulunamazsa bunu açıkça söyle ve marka segmenti, dönem, mekanizma, kasa malzemesi, nadirlik, orijinallik ve karşılaştırılabilir modellerin bilgisiyle temkinli bir TL tahmin aralığı üret. Kur uydurma. SADECE şu JSON ile yanıt ver: {"marka":"","model":"","referans_no":"","uretim_yili":"","mekanizma":"","kasa":"","kordon":"","piyasa_degeri":0,"piyasa_alt":0,"piyasa_ust":0,"guven":"Düşük/Orta/Yüksek — gerekçe","arasturma":"Kimlik, kondisyon/orijinallik uyarısı, bulunan ilan özeti veya teknik tahmin gerekçesi. İlan ve satış fiyatı ayrımı.","kaynaklar":["https://..."]}. piyasa_degeri aralığın ortasına yakın olsun. Kaynak yoksa kaynaklar boş dizi olsun; URL uydurma. Fotoğraftan saatin çalıştığını, servis gördüğünü veya parçaların orijinal olduğunu varsayma.';
   const prov=providerOf(key);
   let text=null,lastErr=null;
   for(const m of MODELS[prov]){
@@ -322,10 +331,10 @@ async function scanWatch(){
         const parts=[{text:prompt}];
         photoData.slice(0,3).forEach(d=>parts.push({inlineData:{mimeType:'image/jpeg',data:d.split(',')[1]}}));
         r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+encodeURIComponent(key),
-          {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:parts}]})});
+          {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:parts}],tools:[{google_search:{}}]})});
         const j=await r.json();
         if(!r.ok){lastErr=(j.error&&j.error.message)||('HTTP '+r.status);continue}
-        text=j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts&&j.candidates[0].content.parts[0].text;
+        text=j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts&&j.candidates[0].content.parts.map(x=>x.text||'').join('\n');
       }else{
         const api=prov==='groq'?'https://api.groq.com/openai/v1/chat/completions':prov==='hf'?'https://router.huggingface.co/v1/chat/completions':'https://api.mistral.ai/v1/chat/completions';
         const content=[{type:'text',text:prompt}];
