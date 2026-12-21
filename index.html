@@ -457,14 +457,17 @@ YALNIZCA şu JSON nesnesini üret, Markdown ekleme:
         // Arama ve JSON şeması bazı Gemini modellerinde aynı istekte desteklenmiyor.
         // Araştırmayı Search ile yap, ardından sonucu şemasız araç kullanmadan JSON'a dönüştür.
         if(text){
-          usedModel=m;\n          const researchText=text;
+          usedModel=m;
+          const researchText=text;
           const formatPrompt='Aşağıdaki araştırma çıktısını SADECE verilen JSON şemasına uygun tek bir JSON nesnesine dönüştür. Her alanı mutlaka tamamla. Metinleri kısa tut; emsal özetlerinde en fazla 2 kayıt kullan. Hiçbir bilgi veya URL uydurma. Eksik metin alanlarını boş, eksik sayısal alanları 0, kaynak dizilerini boş bırak. Türkiye ve global pazarları birbirine karıştırma. Araştırma çıktısı:\\n'+researchText.slice(0,18000);
           const fr=await scanFetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+encodeURIComponent(key),
             {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:formatPrompt}]}],generationConfig:{responseMimeType:'application/json',responseSchema:watchSchema,temperature:0,maxOutputTokens:2048}})});
           const fj=await fr.json();
           if(!fr.ok)throw new Error((fj.error&&fj.error.message)||('JSON biçimlendirme HTTP '+fr.status));
-          const formatted=fj.candidates&&fj.candidates[0]&&fj.candidates[0].content&&fj.candidates[0].content.parts&&fj.candidates[0].content.parts.map(x=>x.text||'').join('\\n');
-          if(!formatted)throw new Error('Gemini JSON biçimlendirme yanıtı boş. Bitiş nedeni: '+formatFinishReason);\n          if(formatFinishReason==='MAX_TOKENS')throw new Error('Gemini JSON biçimlendirme yanıtı token sınırında kesildi (MAX_TOKENS).');
+          formatFinishReason=fj.candidates&&fj.candidates[0]&&fj.candidates[0].finishReason||'bilinmiyor';
+          const formatted=fj.candidates&&fj.candidates[0]&&fj.candidates[0].content&&fj.candidates[0].content.parts&&fj.candidates[0].content.parts.map(x=>x.text||'').join('\n');
+          if(formatFinishReason==='MAX_TOKENS')throw new Error('Gemini JSON biçimlendirme yanıtı token sınırında kesildi (MAX_TOKENS).');
+          if(!formatted)throw new Error('Gemini JSON biçimlendirme yanıtı boş.');
           text=formatted;
         }
       }else{
@@ -526,7 +529,7 @@ YALNIZCA şu JSON nesnesini üret, Markdown ekleme:
           {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:repairPrompt}]}],generationConfig:{responseMimeType:'application/json',responseSchema:watchSchema,temperature:0,maxOutputTokens:2048}})});
         const rj=await rr.json();
         if(!rr.ok)throw new Error((rj.error&&rj.error.message)||('JSON onarım HTTP '+rr.status));
-        const repaired=rj.candidates&&rj.candidates[0]&&rj.candidates[0].content&&rj.candidates[0].content.parts&&rj.candidates[0].content.parts.map(x=>x.text||'').join('\\n');
+        const repaired=rj.candidates&&rj.candidates[0]&&rj.candidates[0].content&&rj.candidates[0].content.parts&&rj.candidates[0].content.parts.map(x=>x.text||'').join('\n');
         if(!repaired)throw new Error('JSON onarım yanıtı boş.');
         text=repaired;
         result=extractWatchJSON(text);
